@@ -11,6 +11,12 @@ export default defineConfig(({ mode }) => ({
     hmr: {
       overlay: false,
     },
+    proxy: {
+      "/uploads": {
+        target: "http://127.0.0.1:8005",
+        changeOrigin: true,
+      },
+    },
   },
   preview: {
     host: "::",

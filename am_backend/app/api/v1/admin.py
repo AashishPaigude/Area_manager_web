@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_, and_
 
 from app.dependencies.database import get_db
-from app.dependencies.auth import get_current_user_context
+from app.dependencies.auth import require_manager_or_admin_context
 from app.enums.role_type import RoleType
 from app.schemas.user_context import UserContext
 from datetime import datetime
@@ -78,7 +78,7 @@ def _can_access_officer(
 
 @router.get("/employees/track-history", response_model=List[OfficerTrackHistoryResponse])
 def get_all_employees_track_history(
-    current_user: UserContext = Depends(get_current_user_context),
+    current_user: UserContext = Depends(require_manager_or_admin_context),
     db: Session = Depends(get_db),
 ) -> List[OfficerTrackHistoryResponse]:
     """
@@ -143,7 +143,7 @@ def get_all_employees_track_history(
 @router.get("/employees/{employee_id}/track-history", response_model=OfficerTrackHistoryResponse)
 def get_employee_track_history(
     employee_id: int,
-    current_user: UserContext = Depends(get_current_user_context),
+    current_user: UserContext = Depends(require_manager_or_admin_context),
     db: Session = Depends(get_db),
 ) -> OfficerTrackHistoryResponse:
     """
@@ -189,7 +189,7 @@ def get_employee_track_history(
 def update_employee_track_history(
     employee_id: int,
     payload: PatchTrackHistoryRequest,
-    current_user: UserContext = Depends(get_current_user_context),
+    current_user: UserContext = Depends(require_manager_or_admin_context),
     db: Session = Depends(get_db),
 ) -> PatchTrackHistoryResponse:
     """

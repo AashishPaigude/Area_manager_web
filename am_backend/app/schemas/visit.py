@@ -22,6 +22,7 @@ class FieldOfficerListResponse(BaseModel):
 class BranchItem(BaseModel):
     oid: int
     name: str
+    short_name: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -46,6 +47,7 @@ class SiteItem(BaseModel):
     name: str
     branch_oid: Optional[int] = None
     client_oid: Optional[int] = None
+    client_name: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

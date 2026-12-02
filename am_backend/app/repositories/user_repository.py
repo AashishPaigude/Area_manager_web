@@ -26,10 +26,10 @@ class UserRepository:
                 ua.user_id,
                 ua.user_name AS name,
                 ua.app_role,
-                am.oid AS area_manager_oid,
-                s.oid AS staff_oid,
-                s.BRANCH AS branch_oid,
-                b.name AS branch_name
+                COALESCE(am.oid, am2.oid) AS area_manager_oid,
+                COALESCE(s.oid, s_fallback.oid, e.oid) AS staff_oid,
+                COALESCE(s.BRANCH, s_fallback.BRANCH, e.BRANCH) AS branch_oid,
+                COALESCE(b.name, b_fallback.name, b_emp.name) AS branch_name
             FROM USER_ACCOUNT ua
             LEFT JOIN AREA_MANAGER am
                 ON am.USER_ACCOUNT = ua.oid
@@ -37,6 +37,16 @@ class UserRepository:
                 ON s.oid = am.STAFF
             LEFT JOIN BRANCH b
                 ON b.oid = s.BRANCH
+            LEFT JOIN STAFF s_fallback
+                ON s_fallback.emp_code = ua.user_id
+            LEFT JOIN AREA_MANAGER am2
+                ON am2.STAFF = s_fallback.oid
+            LEFT JOIN BRANCH b_fallback
+                ON b_fallback.oid = s_fallback.BRANCH
+            LEFT JOIN EMPLOYEE e
+                ON e.emp_code = ua.user_id
+            LEFT JOIN BRANCH b_emp
+                ON b_emp.oid = e.BRANCH
             WHERE ua.oid = :user_account_oid
         """)
         row = db.execute(query, {"user_account_oid": user_account_oid}).fetchone()
@@ -61,10 +71,10 @@ class UserRepository:
                 ua.user_id,
                 ua.user_name AS name,
                 ua.app_role,
-                am.oid AS area_manager_oid,
-                s.oid AS staff_oid,
-                s.BRANCH AS branch_oid,
-                b.name AS branch_name
+                COALESCE(am.oid, am2.oid) AS area_manager_oid,
+                COALESCE(s.oid, s_fallback.oid, e.oid) AS staff_oid,
+                COALESCE(s.BRANCH, s_fallback.BRANCH, e.BRANCH) AS branch_oid,
+                COALESCE(b.name, b_fallback.name, b_emp.name) AS branch_name
             FROM USER_ACCOUNT ua
             LEFT JOIN AREA_MANAGER am
                 ON am.USER_ACCOUNT = ua.oid
@@ -74,6 +84,16 @@ class UserRepository:
                 ON b.oid = s.BRANCH
             LEFT JOIN USER_CREDENTIALS uc
                 ON uc.user_account_oid = ua.oid
+            LEFT JOIN STAFF s_fallback
+                ON s_fallback.emp_code = ua.user_id
+            LEFT JOIN AREA_MANAGER am2
+                ON am2.STAFF = s_fallback.oid
+            LEFT JOIN BRANCH b_fallback
+                ON b_fallback.oid = s_fallback.BRANCH
+            LEFT JOIN EMPLOYEE e
+                ON e.emp_code = ua.user_id
+            LEFT JOIN BRANCH b_emp
+                ON b_emp.oid = e.BRANCH
             WHERE ua.user_id = :user_id
                OR s.emp_code = :user_id
                OR uc.user_id = :user_id
@@ -144,5 +164,16 @@ class UserRepository:
         if not row:
             return None
         return dict(row._mapping)
+
+    @staticmethod
+    def update_credential_password_hash(db: Session, cred_oid: int, password_hash: str) -> None:
+        """Upgrade a single user's legacy plaintext password to a bcrypt hash."""
+        query = text("""
+            UPDATE USER_CREDENTIALS
+            SET password = :password_hash
+            WHERE oid = :cred_oid
+        """)
+        db.execute(query, {"password_hash": password_hash, "cred_oid": cred_oid})
+        db.commit()
 
 

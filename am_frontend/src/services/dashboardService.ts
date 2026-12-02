@@ -4,6 +4,7 @@ export interface DashboardVisit {
   sequence: number;
   site_id?: number | null;
   site_name: string;
+  site?: string | null;
   visit_type: string;
   check_in?: string | null;
   check_out?: string | null;

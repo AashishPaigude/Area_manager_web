@@ -3,6 +3,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import text, func, and_, or_
 from sqlalchemy.orm import Session
 import logging
+import math
 
 from app.models.employee import Employee
 from app.models.site import Site
@@ -377,6 +378,15 @@ class TrackingRepository:
 
         raw_candidates: List[Any] = list(gps_logs)
 
+        def calc_haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+            r = 6371.0
+            dlat = math.radians(lat2 - lat1)
+            dlon = math.radians(lon2 - lon1)
+            a = (math.sin(dlat / 2) ** 2 +
+                 math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) *
+                 math.sin(dlon / 2) ** 2)
+            return 2 * r * math.asin(math.sqrt(max(0.0, min(1.0, a))))
+
         # Prepend punch-in location if available and track history was enabled at punch in
         if in_punch:
             in_dt = in_punch.get("recorded_at") or start_dt
@@ -391,7 +401,21 @@ class TrackingRepository:
                         should_prepend = False
                     elif first_log.latitude is not None and first_log.longitude is not None:
                         dt_diff = abs((first_log.recorded_at - in_dt).total_seconds()) if first_log.recorded_at else 999
-                        if dt_diff < 60 and abs(first_log.latitude - in_lat) < 0.00015 and abs(first_log.longitude - in_lng) < 0.00015:
+                        dist_jump = calc_haversine(in_lat, in_lng, first_log.latitude, first_log.longitude)
+
+                        # Check for teleportation / fallback jumps (e.g. Pune default 18.605555 while officer is in Goa/other region)
+                        is_impossible_jump = False
+                        if dist_jump > 15.0:
+                            is_impossible_jump = True
+                        elif dt_diff > 0 and (dist_jump / (dt_diff / 3600.0)) > 120.0:
+                            is_impossible_jump = True
+                        elif abs(in_lat - 18.605555) < 0.001 and abs(in_lng - 73.827115) < 0.001 and dist_jump > 5.0:
+                            is_impossible_jump = True
+
+                        if is_impossible_jump:
+                            logger.info(f"Discarding teleporting punch-in location ({in_lat}, {in_lng}) - {dist_jump:.1f}km away from first GPS log.")
+                            should_prepend = False
+                        elif dt_diff < 60 and dist_jump < 0.015:
                             should_prepend = False
 
                 if should_prepend:
@@ -418,6 +442,23 @@ class TrackingRepository:
                     last_log = raw_candidates[-1]
                     if last_log.recorded_at and last_log.recorded_at >= out_dt:
                         should_append = False
+                    elif last_log.latitude is not None and last_log.longitude is not None:
+                        dt_diff = abs((out_dt - last_log.recorded_at).total_seconds()) if last_log.recorded_at else 999
+                        dist_jump = calc_haversine(out_lat, out_lng, last_log.latitude, last_log.longitude)
+
+                        is_impossible_jump = False
+                        if dist_jump > 15.0:
+                            is_impossible_jump = True
+                        elif dt_diff > 0 and (dist_jump / (dt_diff / 3600.0)) > 120.0:
+                            is_impossible_jump = True
+                        elif abs(out_lat - 18.605555) < 0.001 and abs(out_lng - 73.827115) < 0.001 and dist_jump > 5.0:
+                            is_impossible_jump = True
+
+                        if is_impossible_jump:
+                            logger.info(f"Discarding teleporting punch-out location ({out_lat}, {out_lng}) - {dist_jump:.1f}km away from last GPS log.")
+                            should_append = False
+                        elif dt_diff < 60 and dist_jump < 0.015:
+                            should_append = False
 
                 if should_append:
                     punch_out_pt = UnifiedGpsLocation(

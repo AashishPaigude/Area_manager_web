@@ -155,7 +155,7 @@ class ReportRepository:
                 e.COMPANY AS company_id,
                 v.visit_date,
                 COUNT(DISTINCT CONCAT(v.report_type, '_', v.report_oid)) AS total_reports,
-                COUNT(DISTINCT v.site_id) AS total_sites,
+                COUNT(DISTINCT COALESCE(v.site_id, CONCAT(v.report_type, '_', v.report_oid))) AS total_sites,
                 MIN(
                     COALESCE(
                         atl.in_time,

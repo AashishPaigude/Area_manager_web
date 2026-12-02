@@ -118,7 +118,9 @@ function MapPanController({ center, panTrigger }: { center: [number, number] | n
       } catch (e) {
         try {
           map.setView([center[0], center[1]], 16);
-        } catch (_) {}
+        } catch {
+          // Ignore fallback map view error during unmount/resize
+        }
       }
     }
   }, [center, panTrigger, map]);
@@ -422,7 +424,9 @@ export default function LiveTracking() {
           <Button
             variant="outline"
             size="sm"
-            onClick={fetchLiveTracking}
+            onClick={() => {
+              void fetchLiveTracking();
+            }}
             disabled={loading}
             className="btn-white-fill h-7 px-3 text-xs gap-1.5 font-medium rounded-md shadow-xs"
             title={`Last updated at ${lastFetchTime}`}
@@ -441,7 +445,14 @@ export default function LiveTracking() {
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
-            <Button size="sm" variant="outline" onClick={fetchLiveTracking} className="h-7 text-xs border-red-500/30">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                void fetchLiveTracking();
+              }}
+              className="h-7 text-xs border-red-500/30"
+            >
               Retry
             </Button>
           </div>
@@ -486,7 +497,11 @@ export default function LiveTracking() {
                       <button
                         key={o.id}
                         onClick={() => handleSelectOfficer(o)}
-                        className={`flex items-center gap-2.5 w-full px-3 py-2.5 text-left transition-all hover:bg-muted/30 ${isSelected ? "bg-primary/10 border-l-4 border-l-primary font-medium" : ""}`}
+                        className={`flex items-center gap-2.5 w-full px-3 py-2.5 text-left transition-all hover:bg-muted/30 ${
+                          isSelected 
+                            ? "bg-cyan-500/10 dark:bg-cyan-950/30 border-l-4 border-l-[#00E5FF] font-medium shadow-[inset_0_0_12px_rgba(0,229,255,0.08)]" 
+                            : ""
+                        }`}
                       >
                         <div
                           className="relative h-7.5 w-7.5 shrink-0 rounded-full flex items-center justify-center text-[10px] font-bold text-white shadow-inner"
@@ -648,7 +663,7 @@ export default function LiveTracking() {
             </Card>
 
             {/* Right: Selected Officer Details Card (col-span-3) */}
-            <Card className="col-span-3 border-border shadow-sm flex flex-col h-full overflow-hidden">
+            <Card className={`col-span-3 border-border shadow-sm flex flex-col h-full overflow-hidden transition-all duration-300 ${selected ? "vigilo-card-highlight dark:bg-[#071328]/95" : ""}`}>
               {selected ? (
                 <>
                   <CardHeader className="pb-3 border-b py-3 flex flex-row items-center justify-between">

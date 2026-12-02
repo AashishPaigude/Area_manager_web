@@ -19,23 +19,25 @@ def resolve_report_company_and_logo(report: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(report, dict):
         return report
 
-    comp_id = report.get("company_id") or report.get("companyId") or report.get("COMPANY") or 1
-    try:
-        comp_id = int(comp_id)
-    except (ValueError, TypeError):
-        comp_id = 1
+    raw_comp_id = report.get("company_id") or report.get("companyId") or report.get("COMPANY")
+    comp_id = None
+    if raw_comp_id is not None:
+        try:
+            comp_id = int(raw_comp_id)
+        except (ValueError, TypeError):
+            comp_id = None
 
     comp_name = str(report.get("company_name") or report.get("companyName") or report.get("company") or "").lower()
-    officer_name = str(report.get("officer") or report.get("officer_name") or report.get("officerName") or "").lower()
 
     # Determine if company is Eagle Industrial Services Pvt. Ltd. (EISPL)
-    is_eagle = (
-        comp_id == 4 or
-        "eagle" in comp_name or
-        "eispl" in comp_name or
-        "anil bhosale" in officer_name or
-        "bhosale" in officer_name
-    )
+    if comp_id == 4:
+        is_eagle = True
+    elif comp_id == 1:
+        is_eagle = False
+    elif "eagle" in comp_name or "eispl" in comp_name:
+        is_eagle = True
+    else:
+        is_eagle = False
 
     if is_eagle:
         company_details = {

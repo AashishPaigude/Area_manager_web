@@ -334,7 +334,7 @@ export default function PlannedVisits() {
   };
 
   return (
-    <div className="space-y-4 max-w-[1400px] mx-auto pb-16">
+    <div className="space-y-4 w-full max-w-[1400px] mx-auto pb-16 min-w-0 max-w-full overflow-hidden">
       {/* Breadcrumb */}
       <nav className="flex items-center gap-1.5 text-xs text-muted-foreground font-semibold">
         <span className="flex items-center gap-1 text-muted-foreground/80">
@@ -428,9 +428,15 @@ export default function PlannedVisits() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ALL">All Branches</SelectItem>
-                      {branchesList.map(b => (
-                        <SelectItem key={b.oid} value={b.oid.toString()}>{b.name}</SelectItem>
-                      ))}
+                      {branchesList.map(b => {
+                        const isDuplicateName = branchesList.filter(x => x.name.trim().toLowerCase() === b.name.trim().toLowerCase()).length > 1;
+                        const branchLabel = isDuplicateName
+                          ? `${b.name} (${b.short_name || `Branch #${b.oid}`})`
+                          : (b.short_name ? `${b.name} (${b.short_name})` : b.name);
+                        return (
+                          <SelectItem key={b.oid} value={b.oid.toString()}>{branchLabel}</SelectItem>
+                        );
+                      })}
                     </SelectContent>
                   </Select>
                 </div>
@@ -587,8 +593,8 @@ export default function PlannedVisits() {
           </div>
 
           {/* Plan Listing Table */}
-          <Card className="border border-border/60 overflow-hidden shadow-sm">
-            <div className="w-full overflow-x-hidden">
+          <Card className="border border-border/60 overflow-hidden shadow-sm w-full max-w-full">
+            <div className="w-full overflow-x-auto">
               <Table className="w-full">
                 <TableHeader className="bg-muted/40">
                   <TableRow>
@@ -966,7 +972,7 @@ export default function PlannedVisits() {
                 const rate = planned > 0 ? Math.round((completed / planned) * 100) : 0;
 
                 return (
-                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 min-w-0 max-w-full">
                     {[
                       { label: "Total Planned", value: planned, icon: CalendarIcon, color: "text-blue-600 dark:text-blue-400" },
                       { label: "Actual Visits", value: actual, icon: Eye, color: "text-violet-600 dark:text-violet-400" },
@@ -991,9 +997,9 @@ export default function PlannedVisits() {
               })()}
 
               {/* Site-Level Comparison Table */}
-              <Card className="border border-border/60 overflow-hidden shadow-sm">
-                <CardContent className="p-0">
-                  <Table>
+              <Card className="border border-border/60 overflow-hidden shadow-sm w-full max-w-full">
+                <CardContent className="p-0 overflow-x-auto w-full">
+                  <Table className="w-full min-w-[600px]">
                     <TableHeader className="bg-muted/40">
                       <TableRow>
                         <TableHead className="text-xs font-bold text-left px-4 py-3">Site Location</TableHead>
@@ -1064,7 +1070,7 @@ export default function PlannedVisits() {
 
       {/* Centered Details Modal Card */}
       <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
-        <DialogContent className="max-w-[750px] max-h-[85vh] overflow-y-auto custom-scrollbar">
+        <DialogContent className="w-[95vw] max-w-[750px] max-h-[85vh] overflow-y-auto custom-scrollbar">
           {loadingDetails ? (
             <div className="py-12 text-center text-sm text-muted-foreground flex items-center justify-center gap-2">
               <Loader2 className="h-5 w-5 animate-spin text-primary" /> Fetching plan details...
@@ -1100,7 +1106,7 @@ export default function PlannedVisits() {
               {/* Basic Details */}
               <div className="space-y-2">
                 <span className="text-[10px] font-bold text-muted-foreground uppercase block">Basic Details</span>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 bg-muted/10 p-3.5 rounded-xl border text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 bg-muted/10 p-3.5 rounded-xl border text-xs min-w-0">
                   <div>
                     <span className="text-[10px] font-bold text-muted-foreground block uppercase">Planning Type</span>
                     <span className="font-semibold text-primary">

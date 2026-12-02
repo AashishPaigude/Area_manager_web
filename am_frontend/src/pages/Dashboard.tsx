@@ -230,10 +230,10 @@ export default function Dashboard() {
         </div>
 
         {/* KPI Cards — Single line grid */}
-        <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 min-w-0 max-w-full">
 
         {/* Card 1: Present */}
-        <Card className="kpi-card kpi-card-green border-border">
+        <Card className="kpi-card kpi-card-green border-border min-w-0 max-w-full overflow-hidden">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -251,7 +251,7 @@ export default function Dashboard() {
         </Card>
 
         {/* Card 2: Absent */}
-        <Card className="kpi-card kpi-card-red border-border">
+        <Card className="kpi-card kpi-card-red border-border min-w-0 max-w-full overflow-hidden">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -269,7 +269,7 @@ export default function Dashboard() {
         </Card>
 
         {/* Card 3: Planned Visits */}
-        <Card className="kpi-card kpi-card-blue border-border">
+        <Card className="kpi-card kpi-card-blue border-border min-w-0 max-w-full overflow-hidden">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -293,7 +293,7 @@ export default function Dashboard() {
         </Card>
 
         {/* Card 4: Completed Visits */}
-        <Card className="kpi-card kpi-card-purple border-border">
+        <Card className="kpi-card kpi-card-purple border-border min-w-0 max-w-full overflow-hidden">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -443,7 +443,11 @@ export default function Dashboard() {
                       <React.Fragment key={o.employee_oid}>
                         <tr
                           onClick={() => setSelectedOfficer(isSelected ? null : o.employee_oid)}
-                          className={`border-b last:border-0 cursor-pointer transition-colors hover:bg-muted/30 ${isSelected ? "bg-primary/5 font-medium" : ""}`}
+                          className={`border-b last:border-0 cursor-pointer transition-colors hover:bg-muted/30 ${
+                            isSelected 
+                              ? "bg-cyan-500/10 dark:bg-cyan-950/25 font-medium border-l-4 border-l-[#00E5FF]" 
+                              : ""
+                          }`}
                         >
                           {/* Officer name + ID */}
                           <td className="px-4 py-3 text-left">
@@ -469,7 +473,7 @@ export default function Dashboard() {
                           {/* Collapsible Indicator Chevron */}
                           <td className="px-4 py-3 text-center">
                             {isSelected ? (
-                              <ChevronDown className="h-4 w-4 text-muted-foreground inline" />
+                              <ChevronDown className="h-4 w-4 text-[#00E5FF] inline" />
                             ) : (
                               <ChevronRight className="h-4 w-4 text-muted-foreground/60 inline" />
                             )}
@@ -480,10 +484,10 @@ export default function Dashboard() {
                         {isSelected && (
                           <tr className="bg-muted/10 border-b">
                             <td colSpan={5} className="px-4 py-3">
-                              <div className="mx-1 border border-border/70 rounded-lg bg-card shadow-2xs overflow-hidden">
+                              <div className="mx-1 rounded-xl bg-card dark:bg-[#071328]/95 vigilo-card-highlight overflow-hidden">
                                 <table className="w-full text-xs text-left">
                                   <thead>
-                                    <tr className="bg-muted/30 border-b text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                    <tr className="bg-cyan-500/10 dark:bg-cyan-950/40 border-b border-[#00E5FF]/25 text-[10px] font-bold uppercase tracking-wider text-cyan-700 dark:text-[#00E5FF]">
                                       <th className="px-3 py-2 text-center w-[8%] whitespace-nowrap">Seq</th>
                                       <th className="px-4 py-2 text-left w-[32%] whitespace-nowrap">Site Visited</th>
                                       <th className="px-4 py-2 text-left w-[20%] whitespace-nowrap">Visit Type</th>

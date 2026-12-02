@@ -61,6 +61,8 @@ export interface OfficerPerformanceItem {
   days_present: number;
   status: 'on_duty' | 'off_duty' | 'present' | 'absent' | string;
   efficiency_score: number;
+  performance_tier?: string;
+  compliance_status?: string;
   salary_grade?: string;
   payroll_status?: string;
 }

@@ -341,6 +341,14 @@ class TrackingService:
         in_loc = punch_locs.get("IN")
         out_loc = punch_locs.get("OUT")
 
+        # Discard corporate HQ fallback coordinates (18.605555, 73.827115) for non-Pune employees
+        PUNE_BRANCH_OIDS = {2, 3, 6}
+        if employee.BRANCH not in PUNE_BRANCH_OIDS:
+            if in_loc and abs(float(in_loc.get("latitude") or 0.0) - 18.605555) < 0.001 and abs(float(in_loc.get("longitude") or 0.0) - 73.827115) < 0.001:
+                in_loc = None
+            if out_loc and abs(float(out_loc.get("latitude") or 0.0) - 18.605555) < 0.001 and abs(float(out_loc.get("longitude") or 0.0) - 73.827115) < 0.001:
+                out_loc = None
+
         if punch_logs:
             sel_item = punch_session_items[selected_trip_idx]
             att_info = AttendanceInfo(

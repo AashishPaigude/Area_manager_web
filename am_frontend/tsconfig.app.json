@@ -25,7 +25,6 @@
     "strict": false,
     "target": "ES2020",
     "types": [
-      "vitest/globals",
       "vite/client"
     ],
     "useDefineForClassFields": true

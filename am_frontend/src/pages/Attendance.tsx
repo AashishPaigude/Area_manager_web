@@ -3,6 +3,7 @@ import { Users, AlertTriangle, CheckCircle2, Filter, Loader2, RefreshCw, AlertCi
 import { format, parseISO, subDays, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
@@ -109,7 +110,9 @@ export default function Attendance() {
         const d = parseISO(timeStr.replace(" ", "T"));
         if (!isNaN(d.getTime())) return format(d, "HH:mm");
       }
-    } catch {}
+    } catch {
+      // Ignore malformed timestamp strings and return raw value
+    }
     return timeStr;
   };
 
@@ -136,14 +139,14 @@ export default function Attendance() {
       </div>
 
       {/* Summary KPI Cards */}
-      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 min-w-0 max-w-full">
         {[
           { label: "Present",       value: summary.present,                  color: "kpi-card-green", icon: CheckCircle2,  dot: "bg-status-active",   glow: "0 0 8px rgba(5,150,105,0.8)", iconClass: "kpi-icon-green" },
           { label: "Missed Punch",  value: summary.missed_punch || 0,        color: "kpi-card-amber", icon: AlertCircle,   dot: "bg-amber-500",       glow: "0 0 8px rgba(245,158,11,0.8)", iconClass: "kpi-icon-amber" },
           { label: "Absent",        value: summary.absent,                   color: "kpi-card-red",   icon: AlertTriangle, dot: "bg-status-critical", glow: "0 0 8px rgba(220,38,38,0.8)", iconClass: "kpi-icon-red" },
           { label: "Total Officers", value: summary.total_officers,          color: "kpi-card-blue",  icon: Users,         dot: "bg-status-info",     glow: "0 0 8px rgba(99,102,241,0.8)", iconClass: "kpi-icon-blue" },
         ].map((c) => (
-          <Card key={c.label} className={`kpi-card ${c.color} border-border`}>
+          <Card key={c.label} className={`kpi-card ${c.color} border-border min-w-0 max-w-full overflow-hidden`}>
             <CardContent className="p-5">
               <div className="flex items-start justify-between">
                 <div className="space-y-1.5">
@@ -329,14 +332,20 @@ export default function Attendance() {
       )}
 
       {/* Table Card */}
-      <Card className="border-border shadow-sm">
+      <Card className="border-border shadow-sm w-full max-w-full overflow-hidden">
         {/* Desktop Table View */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="hidden md:block overflow-x-auto w-full">
+          <table className="w-full text-sm min-w-[700px]">
             <thead>
               <tr className="border-b bg-muted/40">
                 {["Officer", "Date", "Punch In", "Punch Out", "Attempts (16h)", "Working Hours", "Status"].map((h) => (
-                  <th key={h} className="px-4 py-3 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <th
+                    key={h}
+                    className={cn(
+                      "px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground",
+                      h === "Officer" ? "text-left" : "text-center"
+                    )}
+                  >
                     {h}
                   </th>
                 ))}
@@ -346,7 +355,7 @@ export default function Attendance() {
               {loading && records.length === 0 ? (
                 Array.from({ length: 3 }).map((_, i) => (
                   <tr key={i} className="border-b animate-pulse">
-                    <td className="px-4 py-3 text-center"><div className="h-4 bg-muted rounded w-28 mx-auto" /></td>
+                    <td className="px-4 py-3 text-left"><div className="h-4 bg-muted rounded w-28" /></td>
                     <td className="px-4 py-3 text-center"><div className="h-4 bg-muted rounded w-20 mx-auto" /></td>
                     <td className="px-4 py-3 text-center"><div className="h-4 bg-muted rounded w-16 mx-auto" /></td>
                     <td className="px-4 py-3 text-center"><div className="h-4 bg-muted rounded w-16 mx-auto" /></td>
@@ -374,8 +383,8 @@ export default function Attendance() {
 
                   return (
                     <tr key={a.employee_oid} className="border-b last:border-0 hover:bg-muted/20 transition-colors">
-                      <td className="px-4 py-3 text-center">
-                        <div className="text-center">
+                      <td className="px-4 py-3 text-left">
+                        <div className="text-left">
                           <div className="font-semibold leading-tight text-xs">{a.employee_name}</div>
                           <div className="text-[10px] text-muted-foreground mt-0.5">{a.emp_code || "—"}</div>
                           {a.in_buffer && (

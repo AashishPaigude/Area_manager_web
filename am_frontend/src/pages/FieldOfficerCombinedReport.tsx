@@ -8,7 +8,6 @@ import { DayVisitReportTemplate } from "@/components/reports/DayVisitReportTempl
 import { NightVisitReportTemplate } from "@/components/reports/NightVisitReportTemplate";
 import { CompanyHeaderLogo, resolveCompanyDetails } from "@/components/reports/CompanyHeaderLogo";
 import { getCombinedReport, CombinedReportResponse } from "@/services/reportService";
-// @ts-ignore
 import html2pdf from "html2pdf.js";
 import { toast } from "sonner";
 
@@ -272,16 +271,16 @@ export default function FieldOfficerCombinedReport() {
       }
 
       const options = {
-        margin: [8, 8, 8, 8],
+        margin: [8, 8, 8, 8] as [number, number, number, number],
         filename: `Consolidated_Report_${officerInfo.empCode}_${officerInfo.reportDate.replace(/\//g, "-")}.pdf`,
-        image: { type: "jpeg", quality: 0.98 },
+        image: { type: "jpeg" as const, quality: 0.98 },
         html2canvas: {
           scale: 2,
           useCORS: true,
           logging: false,
           letterRendering: true,
         },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" as const },
         pagebreak: {
           mode: ["css", "legacy"],
           before: ".pdf-page-break",
@@ -608,7 +607,7 @@ export default function FieldOfficerCombinedReport() {
                 <div className="flex justify-between items-center gap-3 border-b border-slate-200/80 pb-2 leading-normal">
                   <div className="flex items-center gap-2 min-w-0 flex-1">
                     <span className="text-xs font-black text-[#1e3a8a] tracking-wider uppercase shrink-0 leading-normal">
-                      SITE {item.siteIndex < 10 ? `0${item.siteIndex}` : item.siteIndex}
+                      SITE {Number(item.siteIndex) < 10 ? `0${Number(item.siteIndex)}` : item.siteIndex}
                     </span>
                     <span className="text-slate-400 font-bold">•</span>
                     <span className="text-xs font-black text-slate-900 uppercase tracking-wide leading-normal">

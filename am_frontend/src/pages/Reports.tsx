@@ -18,7 +18,8 @@ import { useNavigate } from "react-router-dom";
 import { DayVisitReportTemplate } from "@/components/reports/DayVisitReportTemplate";
 import { NightVisitReportTemplate } from "@/components/reports/NightVisitReportTemplate";
 import { GeneralVisitReportTemplate } from "@/components/reports/GeneralVisitReportTemplate";
-// @ts-ignore
+import { TourExecutionReports } from "@/components/reports/TourExecutionReports";
+import { Compass } from "lucide-react";
 import html2pdf from "html2pdf.js";
 import { toast } from "sonner";
 import {
@@ -56,6 +57,11 @@ export interface Visit {
   distance: number;
   status: string;
   purpose: string;
+  isNewClient?: boolean;
+  customVisitId?: number | null;
+  clientName?: string | null;
+  siteId?: number | null;
+  reportOid?: string | null;
 }
 
 export function VisitDetailModal({
@@ -94,7 +100,7 @@ export function VisitDetailModal({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-3xl p-4 gap-3">
+      <DialogContent className="w-[95vw] sm:max-w-3xl max-h-[90vh] p-4 gap-3 overflow-y-auto">
         <DialogHeader className="space-y-1">
           <DialogTitle className="flex items-center gap-1.5 text-sm font-bold">
             <FileText className="h-4 w-4 text-primary" />
@@ -112,7 +118,7 @@ export function VisitDetailModal({
               <div className="absolute top-6 left-2 right-2 h-0.5 bg-border/60 z-0" />
 
               {routeSequence.map((sv, index) => {
-                const sName = sv.site_name || `Site #${sv.site_id || index + 1}`;
+                const sName = sv.site_name || (sv.is_new_client ? "New Client Visit" : (sv.site_id ? `Site #${sv.site_id}` : `Stop #${index + 1}`));
                 const isCurrent = sName === activeVisit.site;
                 const isCompleted = (sv.status || "").toLowerCase() === "completed";
                 const isActive = (sv.status || "").toLowerCase() === "active";
@@ -254,7 +260,9 @@ export function SingleSiteReportView({
     if (purposeLower.includes("night")) {
       const found =
         activeReport.night_reports.find(
-          (n) => (n.site_name || n.unit || "").toLowerCase().trim() === siteNameLower
+          (n) =>
+            (siteVisit.reportOid && String(n.id) === String(siteVisit.reportOid)) ||
+            (n.site_name || n.unit || "").toLowerCase().trim() === siteNameLower
         ) || activeReport.night_reports[0];
 
       if (found) {
@@ -271,6 +279,10 @@ export function SingleSiteReportView({
             shift: found.shift || "Night Shift",
             visitDate: found.visit_date || "14/07/26",
             officer: found.officer || activeReport.officer.officer,
+            company_id: found.company_id ?? activeReport.officer.company_id,
+            companyName: found.company_name ?? activeReport.officer.company_name,
+            isEagle: found.is_eagle ?? activeReport.officer.is_eagle,
+            is_eagle: found.is_eagle ?? activeReport.officer.is_eagle,
             startTime: found.start_time || siteVisit.checkIn || "—",
             endTime: found.end_time || siteVisit.checkOut || "—",
             gps: found.gps || "—",
@@ -288,7 +300,9 @@ export function SingleSiteReportView({
     if (purposeLower.includes("day")) {
       const found =
         activeReport.day_reports.find(
-          (d) => (d.site_name || d.unit || "").toLowerCase().trim() === siteNameLower
+          (d) =>
+            (siteVisit.reportOid && String(d.id) === String(siteVisit.reportOid)) ||
+            (d.site_name || d.unit || "").toLowerCase().trim() === siteNameLower
         ) || activeReport.day_reports[0];
 
       if (found) {
@@ -305,6 +319,10 @@ export function SingleSiteReportView({
             shift: found.shift || "Day Shift",
             visitDate: found.visit_date || "14/07/26",
             officer: found.officer || activeReport.officer.officer,
+            company_id: found.company_id ?? activeReport.officer.company_id,
+            companyName: found.company_name ?? activeReport.officer.company_name,
+            isEagle: found.is_eagle ?? activeReport.officer.is_eagle,
+            is_eagle: found.is_eagle ?? activeReport.officer.is_eagle,
             startTime: found.start_time || siteVisit.checkIn || "—",
             endTime: found.end_time || siteVisit.checkOut || "—",
             gps: found.gps || "—",
@@ -321,7 +339,9 @@ export function SingleSiteReportView({
     // General Report
     const foundGen =
       activeReport.general_reports.find(
-        (g) => (g.site_name || "").toLowerCase().trim() === siteNameLower
+        (g) =>
+          (siteVisit.reportOid && String(g.id) === String(siteVisit.reportOid)) ||
+          (g.site_name || "").toLowerCase().trim() === siteNameLower
       ) || activeReport.general_reports[0];
 
     if (foundGen) {
@@ -332,17 +352,24 @@ export function SingleSiteReportView({
           id: foundGen.id || `GV-${siteVisit.id}`,
           formattedReportId:
             foundGen.formatted_report_id ||
-            `0${siteVisit.id}-${foundGen.client_name || "Client"}-${foundGen.site_name || siteVisit.site}-OGV`,
-          clientName: foundGen.client_name || "Client",
+            `0${siteVisit.id}-${foundGen.client_name || siteVisit.clientName || "Client"}-${foundGen.site_name || siteVisit.site}-OGV`,
+          clientName: foundGen.client_name || siteVisit.clientName || "Client",
           siteName: foundGen.site_name || siteVisit.site,
           visitDate: foundGen.visit_date || "14/07/26",
           officer: foundGen.officer || activeReport.officer.officer,
+          company_id: foundGen.company_id ?? activeReport.officer.company_id,
+          companyName: foundGen.company_name ?? activeReport.officer.company_name,
+          isEagle: foundGen.is_eagle ?? activeReport.officer.is_eagle,
+          is_eagle: foundGen.is_eagle ?? activeReport.officer.is_eagle,
           startTime: foundGen.start_time || siteVisit.checkIn || "—",
           endTime: foundGen.end_time || siteVisit.checkOut || "—",
           personVisited: foundGen.personVisited || "N/A",
-          reasonOfVisit: foundGen.reasonOfVisit || "Routine Inspection",
+          reasonOfVisit: foundGen.reasonOfVisit || (siteVisit.isNewClient ? "New Client Discussion & Site Survey" : "Routine Inspection"),
           remark: foundGen.remark || "No remarks recorded.",
           photos: foundGen.photos || [],
+          attachments: (foundGen as any).attachments || [],
+          isNewClient: Boolean(foundGen.is_new_client || siteVisit.isNewClient),
+          customVisitId: foundGen.custom_visit_id || siteVisit.customVisitId,
         },
       };
     }
@@ -357,11 +384,11 @@ export function SingleSiteReportView({
 
     try {
       const options = {
-        margin: [12, 10, 14, 10],
+        margin: [12, 10, 14, 10] as [number, number, number, number],
         filename: `Report_${siteVisit.site.replace(/ /g, "_")}_${siteVisit.checkIn || "Visit"}.pdf`,
-        image: { type: "jpeg", quality: 0.98 },
+        image: { type: "jpeg" as const, quality: 0.98 },
         html2canvas: { scale: 2, useCORS: true, logging: false },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" as const },
         pagebreak: {
           mode: ["css", "legacy"],
           before: ".pdf-page-break",
@@ -389,16 +416,23 @@ export function SingleSiteReportView({
   }
 
   return (
-    <div className="space-y-3 max-w-4xl mx-auto pt-0 animate-in fade-in duration-200">
+    <div className="space-y-3 w-full max-w-4xl mx-auto pt-0 min-w-0 max-w-full overflow-hidden animate-in fade-in duration-200">
       {/* Top Action Bar */}
       <div className="flex items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-700">
-        <Button
-          size="sm"
-          className="h-9 gap-1.5 text-xs font-bold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full px-4 shadow-sm"
-          onClick={onBack}
-        >
-          ← Back
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            className="h-9 gap-1.5 text-xs font-bold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full px-4 shadow-sm"
+            onClick={onBack}
+          >
+            ← Back
+          </Button>
+          {siteVisit.isNewClient && (
+            <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-300 dark:border-purple-800 uppercase tracking-wide flex items-center gap-1 shadow-2xs">
+              ★ New Client Visit
+            </span>
+          )}
+        </div>
         <Button
           size="sm"
           className="bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2 rounded-full px-5 h-9 text-xs font-semibold shadow-md"
@@ -430,8 +464,8 @@ export function SingleSiteReportView({
 export default function Reports() {
   const navigate = useNavigate();
 
-  // Sub-tabs: 'daily' (Filtered normal reports) vs 'planned' (Planned visits segregated)
-  const [activeReportTab, setActiveReportTab] = useState<"daily" | "planned">("daily");
+  // Sub-tabs: 'daily' (Filtered normal reports) vs 'planned' (Planned visits segregated) vs 'tours' (Dynamic site tours)
+  const [activeReportTab, setActiveReportTab] = useState<"daily" | "planned" | "tours">("daily");
   const [plansList, setPlansList] = useState<PlanSummary[]>([]);
   const [loadingPlans, setLoadingPlans] = useState<boolean>(false);
   const [plansError, setPlansError] = useState<string | null>(null);
@@ -440,6 +474,7 @@ export default function Reports() {
 
   // State for real backend officers with submitted reports
   const [officers, setOfficers] = useState<OfficerListItem[]>([]);
+  const [allBranchOfficers, setAllBranchOfficers] = useState<OfficerListItem[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [selectedBranch, setSelectedBranch] = useState<string>("all");
   const [loadingOfficers, setLoadingOfficers] = useState(true);
@@ -467,7 +502,6 @@ export default function Reports() {
   const [expandedSiteId, setExpandedSiteId] = useState<number | string | null>(null);
   const [selectedSiteVisit, setSelectedSiteVisit] = useState<Visit | null>(null);
   const [selected, setSelected] = useState<Visit | null>(null);
-  const [selectedReport, setSelectedReport] = useState<any | null>(null);
 
   const getReportForSiteVisit = (sv: Visit) => {
     if (!activeReport) return null;
@@ -479,6 +513,7 @@ export default function Reports() {
       const found =
         activeReport.night_reports.find(
           (n) =>
+            (sv.reportOid && String(n.id) === String(sv.reportOid)) ||
             (n.site_name || n.unit || "").toLowerCase().trim() === siteNameLower
         ) || activeReport.night_reports[0];
 
@@ -496,6 +531,10 @@ export default function Reports() {
             shift: found.shift || "Night Shift",
             visitDate: found.visit_date || "14/07/26",
             officer: found.officer || activeReport.officer.officer,
+            company_id: found.company_id ?? activeReport.officer.company_id,
+            companyName: found.company_name ?? activeReport.officer.company_name,
+            isEagle: found.is_eagle ?? activeReport.officer.is_eagle,
+            is_eagle: found.is_eagle ?? activeReport.officer.is_eagle,
             startTime: found.start_time || sv.checkIn || "—",
             endTime: found.end_time || sv.checkOut || "—",
             gps: found.gps || "—",
@@ -514,6 +553,7 @@ export default function Reports() {
       const found =
         activeReport.day_reports.find(
           (d) =>
+            (sv.reportOid && String(d.id) === String(sv.reportOid)) ||
             (d.site_name || d.unit || "").toLowerCase().trim() === siteNameLower
         ) || activeReport.day_reports[0];
 
@@ -531,6 +571,10 @@ export default function Reports() {
             shift: found.shift || "Day Shift",
             visitDate: found.visit_date || "14/07/26",
             officer: found.officer || activeReport.officer.officer,
+            company_id: found.company_id ?? activeReport.officer.company_id,
+            companyName: found.company_name ?? activeReport.officer.company_name,
+            isEagle: found.is_eagle ?? activeReport.officer.is_eagle,
+            is_eagle: found.is_eagle ?? activeReport.officer.is_eagle,
             startTime: found.start_time || sv.checkIn || "—",
             endTime: found.end_time || sv.checkOut || "—",
             gps: found.gps || "—",
@@ -548,6 +592,7 @@ export default function Reports() {
     const foundGen =
       activeReport.general_reports.find(
         (g) =>
+          (sv.reportOid && String(g.id) === String(sv.reportOid)) ||
           (g.site_name || "").toLowerCase().trim() === siteNameLower
       ) || activeReport.general_reports[0];
 
@@ -564,6 +609,10 @@ export default function Reports() {
           siteName: foundGen.site_name || sv.site,
           visitDate: foundGen.visit_date || "14/07/26",
           officer: foundGen.officer || activeReport.officer.officer,
+          company_id: foundGen.company_id ?? activeReport.officer.company_id,
+          companyName: foundGen.company_name ?? activeReport.officer.company_name,
+          isEagle: foundGen.is_eagle ?? activeReport.officer.is_eagle,
+          is_eagle: foundGen.is_eagle ?? activeReport.officer.is_eagle,
           startTime: foundGen.start_time || sv.checkIn || "—",
           endTime: foundGen.end_time || sv.checkOut || "—",
           personVisited: foundGen.personVisited || "N/A",
@@ -592,23 +641,38 @@ export default function Reports() {
       .catch((err) => console.error("Failed to load authorized sites for Reports page:", err));
   }, []);
 
-  // Fetch officers with submitted reports whenever selectedBranch changes
+  // Fetch all branch officers, submitted reports, and authorized sites whenever selectedBranch changes
   useEffect(() => {
     setLoadingOfficers(true);
     setOfficersError(null);
 
     const bOid = selectedBranch !== "all" ? Number(selectedBranch) : null;
 
-    getOfficersWithReports(bOid)
-      .then((data) => {
-        setOfficers(data);
-        setLoadingOfficers(false);
-      })
-      .catch((err: any) => {
-        console.error("Failed to load officers with reports list:", err);
-        setOfficersError(err.message || "Failed to load officers list.");
-        setLoadingOfficers(false);
-      });
+    Promise.allSettled([
+      getOfficersWithReports(bOid),
+      getOfficers(bOid),
+      getSites(bOid),
+    ]).then(([reportsRes, officersRes, sitesRes]) => {
+      if (reportsRes.status === "fulfilled") {
+        setOfficers(reportsRes.value || []);
+      } else {
+        console.error("Failed to load officers with reports list:", reportsRes.reason);
+      }
+
+      if (officersRes.status === "fulfilled") {
+        setAllBranchOfficers(officersRes.value || []);
+      } else {
+        console.error("Failed to load all branch officers:", officersRes.reason);
+      }
+
+      if (sitesRes.status === "fulfilled") {
+        setAuthorizedSites(sitesRes.value || []);
+      } else {
+        console.error("Failed to load authorized sites:", sitesRes.reason);
+      }
+
+      setLoadingOfficers(false);
+    });
   }, [selectedBranch]);
 
   // Fetch visit plans when Planned Visits tab is opened
@@ -689,26 +753,32 @@ export default function Reports() {
       });
   }, [targetEmployeeOid, targetDate, filterDateType, customFrom, customTo]);
 
-  // Unique officers list for dropdown filter and summary count (only officers with submitted reports)
+  // Unique officers list for dropdown filter and summary count:
+  // Combines all active officers in the branch with officers who have submitted reports
   const uniqueOfficers = useMemo(() => {
     const map = new Map<number, OfficerListItem>();
+    allBranchOfficers.forEach((o) => {
+      if (o.employee_oid && !map.has(o.employee_oid)) {
+        map.set(o.employee_oid, o);
+      }
+    });
     officers.forEach((o) => {
-      if ((o.total_reports ?? 0) > 0 && !map.has(o.employee_oid)) {
+      if (o.employee_oid && !map.has(o.employee_oid)) {
         map.set(o.employee_oid, o);
       }
     });
     return Array.from(map.values()).sort((a, b) => a.officer.localeCompare(b.officer));
-  }, [officers]);
+  }, [allBranchOfficers, officers]);
 
   // Derived Summary Counts supporting Weekly/Monthly toggle & Site filter
   const summaryMetrics = useMemo(() => {
     const summary = dashboardData?.summary;
 
-    let planned = kpiPeriod === "weekly"
+    const planned = kpiPeriod === "weekly"
       ? (summary?.plannedVisitsWeekly ?? summary?.plannedVisits ?? activeReport?.summary.planned_visits ?? 0)
       : (summary?.plannedVisitsMonthly ?? summary?.plannedVisits ?? activeReport?.summary.planned_visits ?? 0);
 
-    let completed = kpiPeriod === "weekly"
+    const completed = kpiPeriod === "weekly"
       ? (summary?.completedVisitsWeekly ?? summary?.completedVisitsToday ?? activeReport?.summary.completed_visits ?? 0)
       : (summary?.completedVisitsMonthly ?? summary?.completedVisitsToday ?? activeReport?.summary.completed_visits ?? 0);
 
@@ -794,6 +864,11 @@ export default function Reports() {
     authorizedSites.forEach((s) => {
       if (s.name) sitesSet.add(s.name);
     });
+    allBranchOfficers.forEach((o) => {
+      o.sites?.forEach((sName) => {
+        if (sName) sitesSet.add(sName);
+      });
+    });
     officers.forEach((o) => {
       o.sites?.forEach((sName) => {
         if (sName) sitesSet.add(sName);
@@ -812,7 +887,7 @@ export default function Reports() {
       });
     }
     return Array.from(sitesSet).sort();
-  }, [authorizedSites, officers, dashboardData, activeReport]);
+  }, [authorizedSites, allBranchOfficers, officers, dashboardData, activeReport]);
 
   const formatToDDMMYYYY = (val?: string | null) => {
     if (!val || val === "—") return "—";
@@ -1042,13 +1117,18 @@ export default function Reports() {
       officerId: activeReport.officer.employee_oid,
       officer: activeReport.officer.officer,
       empCode: activeReport.officer.emp_code || `EMP${activeReport.officer.employee_oid}`,
-      site: sv.site_name || `Site #${sv.site_id}`,
+      site: sv.site_name && sv.site_name !== "Unknown Site" ? sv.site_name : (sv.is_new_client || sv.custom_visit_id ? "New Client Visit" : (sv.site_id ? `Site #${sv.site_id}` : "Site Visit")),
       checkIn: sv.check_in || "—",
       checkOut: sv.check_out || "—",
       duration: "00:40",
       distance: 2.5,
       status: (sv.status || "Completed").toLowerCase(),
-      purpose: `${sv.visit_type} Inspection`,
+      purpose: sv.is_new_client ? "New Client Inspection" : (sv.visit_type?.toLowerCase().includes("inspection") ? sv.visit_type : `${sv.visit_type} Inspection`),
+      isNewClient: Boolean(sv.is_new_client || sv.custom_visit_id || !sv.site_id),
+      customVisitId: sv.custom_visit_id,
+      clientName: sv.client_name,
+      siteId: sv.site_id,
+      reportOid: sv.report_oid,
     }));
   }, [activeReport]);
 
@@ -1058,15 +1138,6 @@ export default function Reports() {
         siteVisit={selectedSiteVisit}
         activeReport={activeReport}
         onBack={() => setSelectedSiteVisit(null)}
-      />
-    );
-  }
-
-  if (selectedReport) {
-    return (
-      <OfficerReportView
-        report={selectedReport}
-        onBack={() => setSelectedReport(null)}
       />
     );
   }
@@ -1104,6 +1175,17 @@ export default function Reports() {
             <BookmarkCheck className={`h-3.5 w-3.5 ${activeReportTab === "planned" ? "text-white" : "text-slate-500"}`} />
             Planned Visits Reports
           </button>
+          <button
+            onClick={() => setActiveReportTab("tours")}
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg transition-all ${
+              activeReportTab === "tours"
+                ? "bg-blue-600 text-white font-bold shadow-sm"
+                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold shadow-xs border border-slate-300/80 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700"
+            }`}
+          >
+            <Compass className={`h-3.5 w-3.5 ${activeReportTab === "tours" ? "text-white" : "text-slate-500"}`} />
+            Dynamic Site Tours
+          </button>
         </div>
       </div>
 
@@ -1139,7 +1221,7 @@ export default function Reports() {
         </div>
 
         {/* Summary cards grid */}
-        <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 min-w-0 max-w-full">
           {[
             {
               label: "Planned Visits",
@@ -1180,13 +1262,13 @@ export default function Reports() {
           ].map((c) => {
             const Icon = c.icon;
             return (
-              <Card key={c.label} className={`kpi-card ${c.color} border-border`}>
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">{c.label}</p>
-                      <p className="text-2xl font-extrabold font-mono-data mt-1">{c.value}</p>
-                      <p className="text-[10px] text-muted-foreground/80 font-medium mt-1">{c.detail}</p>
+              <Card key={c.label} className={`kpi-card ${c.color} border-border min-w-0 max-w-full overflow-hidden`}>
+                <CardContent className="p-4 min-w-0">
+                  <div className="flex items-center justify-between min-w-0 gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80 truncate">{c.label}</p>
+                      <p className="text-2xl font-extrabold font-mono-data mt-1 truncate">{c.value}</p>
+                      <p className="text-[10px] text-muted-foreground/80 font-medium mt-1 truncate">{c.detail}</p>
                     </div>
                     <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${c.iconBg} ${c.iconColor} shrink-0 self-start mt-0.5`}>
                       <Icon className="h-4.5 w-4.5" />
@@ -1200,7 +1282,7 @@ export default function Reports() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 max-w-full min-w-0">
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
           
@@ -1313,11 +1395,13 @@ export default function Reports() {
         </div>
 
         <span className="text-xs text-muted-foreground shrink-0 ml-auto sm:ml-0">
-          {rosterItems.length} of {uniqueOfficers.length} officers
+          {filterOfficer !== "all" 
+            ? `${rosterItems.length} report${rosterItems.length !== 1 ? "s" : ""} for selected officer` 
+            : `${rosterItems.length} report${rosterItems.length !== 1 ? "s" : ""} \u2022 ${uniqueOfficers.length} officer${uniqueOfficers.length !== 1 ? "s" : ""}`}
         </span>
       </div>
 
-      {/* 3-Stage Patrolling Log View Switcher */}
+      {/* 3-Stage Tour Log View Switcher */}
       <div className="w-full mt-2">
         {/* Loading / Error Banner */}
         {loadingOfficers && (
@@ -1334,11 +1418,11 @@ export default function Reports() {
           </div>
         )}
 
-        {/* Stage 1: Field Officers Daily Patrol Roster Table */}
+        {/* Stage 1: Field Officers Daily Tour Roster Table */}
         {!loadingOfficers && !expandedOfficerId && (
-          <div className="rounded-xl border border-border bg-card overflow-hidden shadow-sm animate-in fade-in duration-200">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm table-fixed">
+          <div className="rounded-xl border border-border bg-card overflow-hidden shadow-sm animate-in fade-in duration-200 w-full max-w-full">
+            <div className="overflow-x-auto w-full">
+              <table className="w-full text-sm table-fixed min-w-[620px]">
                 <thead className="bg-muted/15 border-b border-border/80">
                   <tr className="border-b text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                     <th className="px-3 py-2 text-left w-[32%]">Officer</th>
@@ -1407,7 +1491,9 @@ export default function Reports() {
                   {rosterItems.length === 0 && (
                     <tr>
                       <td colSpan={5} className="text-center py-8 text-muted-foreground text-xs bg-muted/5 font-medium">
-                        No submitted reports found matching filters.
+                        {filterOfficer !== "all"
+                          ? "No submitted reports found for this officer matching filters."
+                          : "No submitted reports found matching filters."}
                       </td>
                     </tr>
                   )}
@@ -1536,7 +1622,15 @@ export default function Reports() {
 
         {/* Stage 2: Selected Officer's Assigned Site Schedule */}
         {expandedOfficerId && !selected && (() => {
-          const officerObj = officers.find((o) => o.employee_oid === expandedOfficerId);
+          const officerObj = uniqueOfficers.find((o) => o.employee_oid === expandedOfficerId) || (activeReport?.officer.employee_oid === expandedOfficerId ? ({
+            employee_oid: activeReport.officer.employee_oid,
+            officer: activeReport.officer.officer,
+            emp_code: activeReport.officer.emp_code,
+            company_name: activeReport.officer.company_name,
+            company_short_name: activeReport.officer.company_short_name,
+            company_logo_url: activeReport.officer.company_logo_url,
+            is_eagle: activeReport.officer.is_eagle,
+          } as OfficerListItem) : null);
           if (!officerObj) return null;
 
           return (
@@ -1573,7 +1667,7 @@ export default function Reports() {
 
               {/* Timeline slots */}
               {!loadingReport && activeVisitsList.length > 0 && (
-                <div className="rounded-xl border border-border bg-card overflow-hidden shadow-sm divide-y">
+                <div className="rounded-xl border border-border bg-card overflow-hidden shadow-sm divide-y w-full max-w-full">
                   {activeVisitsList.map((v) => {
                     return (
                       <div
@@ -1582,12 +1676,22 @@ export default function Reports() {
                         className="p-4 flex flex-wrap justify-between items-center gap-3 cursor-pointer transition-all hover:bg-muted/15"
                       >
                         <div className="space-y-1">
-                          <div className="flex items-center gap-2 text-[10px]">
+                          <div className="flex items-center gap-2 text-[10px] flex-wrap">
                             <span className="font-mono-data font-bold text-muted-foreground">{v.checkIn || "Scheduled"}</span>
                             <span className="h-1.5 w-1.5 rounded-full bg-border" />
                             <span className="font-medium text-muted-foreground uppercase tracking-wider">{v.purpose}</span>
+                            {v.isNewClient && (
+                              <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-300 dark:border-purple-800 uppercase tracking-wide">
+                                ★ New Client Visit
+                              </span>
+                            )}
                           </div>
-                          <div className="font-extrabold text-sm text-foreground">{v.site}</div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <div className="font-extrabold text-sm text-foreground">{v.site}</div>
+                            {v.clientName && (
+                              <span className="text-xs text-muted-foreground font-semibold">({v.clientName})</span>
+                            )}
+                          </div>
                           <div className="text-[11px] text-muted-foreground mt-0.5">
                             Duration: <span className="font-mono-data font-semibold text-foreground">{v.duration}</span>
                           </div>
@@ -1678,15 +1782,16 @@ export default function Reports() {
       )}
 
       {!loadingPlans && filteredPlans.length > 0 && (
-        <div className="rounded-xl border border-border bg-card overflow-hidden shadow-sm">
-          <table className="w-full text-sm table-fixed">
+        <div className="rounded-xl border border-border bg-card overflow-hidden shadow-sm w-full max-w-full">
+          <div className="overflow-x-auto w-full">
+            <table className="w-full text-sm table-fixed min-w-[700px]">
             <thead className="bg-muted/15 border-b border-border/80">
               <tr className="border-b text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                <th className="px-3 py-2 text-left w-[22%]">Plan Code & Type</th>
-                <th className="px-3 py-2 text-left w-[24%]">Field Officer</th>
+                <th className="px-3 py-2 text-left w-[20%]">Plan Code & Type</th>
+                <th className="px-3 py-2 text-left w-[22%]">Field Officer</th>
                 <th className="px-3 py-2 text-left w-[24%]">Planned Period</th>
-                <th className="px-2 py-2 text-center w-[14%] whitespace-nowrap">Progress / Done</th>
-                <th className="px-3 py-2 text-center w-[16%] whitespace-nowrap">Action</th>
+                <th className="px-2 py-2 text-center w-[12%] whitespace-nowrap">Progress / Done</th>
+                <th className="px-3 py-2 text-center w-[22%] whitespace-nowrap">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
@@ -1743,13 +1848,12 @@ export default function Reports() {
                     <td className="px-3 py-2 text-center">
                       <Button
                         size="sm"
-                        className="h-7 text-xs font-bold gap-1 bg-blue-600 hover:bg-blue-700 text-white shadow-none px-2.5 whitespace-nowrap"
+                        className="h-6 text-[11px] font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-none px-2.5 py-0.5 whitespace-nowrap rounded-md inline-flex items-center"
                         onClick={() => {
                           navigate(`/reports/combined/${p.employee_oid}?plan_oid=${p.oid}`);
                         }}
                       >
                         Combined Report
-                        <ChevronRight className="h-3 w-3" />
                       </Button>
                     </td>
                   </tr>
@@ -1757,10 +1861,18 @@ export default function Reports() {
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>
   )}
-</div>
+
+      {/* Tab 3: Dynamic Site Tour Reports */}
+      {activeReportTab === 'tours' && (
+        <div className="space-y-6 animate-in fade-in duration-150">
+          <TourExecutionReports />
+        </div>
+      )}
+    </div>
   );
 }

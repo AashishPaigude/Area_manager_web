@@ -198,6 +198,16 @@ class ReportService:
                     to_date = plan_end
 
         elif from_date is not None:
+            if isinstance(from_date, str):
+                try:
+                    from_date = datetime.strptime(from_date, "%Y-%m-%d").date()
+                except Exception:
+                    pass
+            if isinstance(to_date, str):
+                try:
+                    to_date = datetime.strptime(to_date, "%Y-%m-%d").date()
+                except Exception:
+                    pass
             matching_plans = (
                 db.query(FieldOfficerAssignedVisits)
                 .filter(FieldOfficerAssignedVisits.employee_oid == employee_oid)
@@ -205,7 +215,7 @@ class ReportService:
             )
             for p in matching_plans:
                 p_start, p_end = VisitRepository.get_plan_date_range(p)
-                if p_start and p_end and p_start <= from_date <= p_end:
+                if p_start and p_end and isinstance(from_date, date) and p_start <= from_date <= p_end:
                     active_plan = p
                     break
 
@@ -333,8 +343,12 @@ class ReportService:
             dummy_meta.created_at = raw.get("created_on")
 
             site_id = raw.get("site_id")
-            site_name = raw.get("site_name")
+            site_name = raw.get("site_name") or raw.get("unit")
             client_name = raw.get("client_name")
+            custom_visit_id = raw.get("custom_visit_id")
+
+            # Check if this is a new client visit
+            is_new_client = bool(custom_visit_id or not site_id)
 
             if site_id and not site_name:
                 site_info = ReportRepository.get_site(db, site_id)
@@ -342,11 +356,37 @@ class ReportService:
                     site_name = site_info.get("name")
                     client_name = client_name or site_info.get("client_name")
 
+            if custom_visit_id and (not site_name or not client_name or site_name == "Unknown Site"):
+                try:
+                    nc_row = db.execute(
+                        text("SELECT site_name, client_name FROM FIELD_OFFICER_NEW_CLIENT_VISITS WHERE oid = :cvid"),
+                        {"cvid": custom_visit_id}
+                    ).mappings().first()
+                    if nc_row:
+                        site_name = nc_row.get("site_name") or site_name
+                        client_name = nc_row.get("client_name") or client_name
+                except Exception:
+                    pass
+
+            if not site_name or site_name == "Unknown Site":
+                if is_new_client:
+                    site_name = raw.get("unit") or (f"New Client Site #{custom_visit_id}" if custom_visit_id else "New Client Visit")
+                elif site_id:
+                    site_name = f"Site #{site_id}"
+                else:
+                    site_name = raw.get("unit") or "Day Visit Site"
+
+            if not client_name and is_new_client:
+                client_name = "New Client"
+
             is_planned = bool(site_id and site_id in planned_site_ids)
             p_code = plan_info.plan_code if (is_planned and plan_info) else None
 
             resp = ReportService._map_day_report(
-                raw, dummy_meta, site_name, client_name, officer_summary.officer, is_planned, p_code
+                raw, dummy_meta, site_name, client_name, officer_summary.officer, is_planned, p_code,
+                is_new_client=is_new_client, custom_visit_id=custom_visit_id,
+                company_id=officer_summary.company_id, company_name=officer_summary.company_name,
+                is_eagle=officer_summary.is_eagle
             )
             day_reports.append(resp)
 
@@ -357,7 +397,8 @@ class ReportService:
                 SiteVisitSummary(
                     serial_no=serial_no,
                     site_id=site_id,
-                    site_name=resp.site_name or (f"Site #{site_id}" if site_id else "Unknown Site"),
+                    site_name=resp.site_name,
+                    client_name=resp.client_name,
                     visit_type="Day Inspection",
                     check_in=resp.start_time,
                     check_out=resp.end_time,
@@ -365,6 +406,12 @@ class ReportService:
                     visit_date=resp.visit_date,
                     is_planned=is_planned,
                     plan_code=p_code,
+                    is_new_client=is_new_client,
+                    custom_visit_id=custom_visit_id,
+                    company_id=officer_summary.company_id,
+                    company_name=officer_summary.company_name,
+                    is_eagle=officer_summary.is_eagle,
+                    report_oid=resp.id,
                 )
             )
             serial_no += 1
@@ -375,8 +422,12 @@ class ReportService:
             dummy_meta.created_at = raw.get("created_on")
 
             site_id = raw.get("site_id")
-            site_name = raw.get("site_name")
+            site_name = raw.get("site_name") or raw.get("unit")
             client_name = raw.get("client_name")
+            custom_visit_id = raw.get("custom_visit_id")
+
+            # Check if this is a new client visit
+            is_new_client = bool(custom_visit_id or not site_id)
 
             if site_id and not site_name:
                 site_info = ReportRepository.get_site(db, site_id)
@@ -384,11 +435,37 @@ class ReportService:
                     site_name = site_info.get("name")
                     client_name = client_name or site_info.get("client_name")
 
+            if custom_visit_id and (not site_name or not client_name or site_name == "Unknown Site"):
+                try:
+                    nc_row = db.execute(
+                        text("SELECT site_name, client_name FROM FIELD_OFFICER_NEW_CLIENT_VISITS WHERE oid = :cvid"),
+                        {"cvid": custom_visit_id}
+                    ).mappings().first()
+                    if nc_row:
+                        site_name = nc_row.get("site_name") or site_name
+                        client_name = nc_row.get("client_name") or client_name
+                except Exception:
+                    pass
+
+            if not site_name or site_name == "Unknown Site":
+                if is_new_client:
+                    site_name = raw.get("unit") or (f"New Client Site #{custom_visit_id}" if custom_visit_id else "New Client Visit")
+                elif site_id:
+                    site_name = f"Site #{site_id}"
+                else:
+                    site_name = raw.get("unit") or "Night Visit Site"
+
+            if not client_name and is_new_client:
+                client_name = "New Client"
+
             is_planned = bool(site_id and site_id in planned_site_ids)
             p_code = plan_info.plan_code if (is_planned and plan_info) else None
 
             resp = ReportService._map_night_report(
-                raw, dummy_meta, site_name, client_name, officer_summary.officer, is_planned, p_code
+                raw, dummy_meta, site_name, client_name, officer_summary.officer, is_planned, p_code,
+                is_new_client=is_new_client, custom_visit_id=custom_visit_id,
+                company_id=officer_summary.company_id, company_name=officer_summary.company_name,
+                is_eagle=officer_summary.is_eagle
             )
             night_reports.append(resp)
 
@@ -399,7 +476,8 @@ class ReportService:
                 SiteVisitSummary(
                     serial_no=serial_no,
                     site_id=site_id,
-                    site_name=resp.site_name or (f"Site #{site_id}" if site_id else "Unknown Site"),
+                    site_name=resp.site_name,
+                    client_name=resp.client_name,
                     visit_type="Night Inspection",
                     check_in=resp.start_time,
                     check_out=resp.end_time,
@@ -407,6 +485,12 @@ class ReportService:
                     visit_date=resp.visit_date,
                     is_planned=is_planned,
                     plan_code=p_code,
+                    is_new_client=is_new_client,
+                    custom_visit_id=custom_visit_id,
+                    company_id=officer_summary.company_id,
+                    company_name=officer_summary.company_name,
+                    is_eagle=officer_summary.is_eagle,
+                    report_oid=resp.id,
                 )
             )
             serial_no += 1
@@ -417,8 +501,12 @@ class ReportService:
             dummy_meta.created_at = raw.get("created_on")
 
             site_id = raw.get("site_id")
-            site_name = raw.get("site_name")
+            site_name = raw.get("site_name") or raw.get("unit")
             client_name = raw.get("client_name")
+            custom_visit_id = raw.get("custom_visit_id")
+
+            # Check if this is a new client visit
+            is_new_client = bool(custom_visit_id or not site_id)
 
             if site_id and not site_name:
                 site_info = ReportRepository.get_site(db, site_id)
@@ -426,11 +514,37 @@ class ReportService:
                     site_name = site_info.get("name")
                     client_name = client_name or site_info.get("client_name")
 
+            if custom_visit_id and (not site_name or not client_name or site_name == "Unknown Site"):
+                try:
+                    nc_row = db.execute(
+                        text("SELECT site_name, client_name FROM FIELD_OFFICER_NEW_CLIENT_VISITS WHERE oid = :cvid"),
+                        {"cvid": custom_visit_id}
+                    ).mappings().first()
+                    if nc_row:
+                        site_name = nc_row.get("site_name") or site_name
+                        client_name = nc_row.get("client_name") or client_name
+                except Exception:
+                    pass
+
+            if not site_name or site_name == "Unknown Site":
+                if is_new_client:
+                    site_name = raw.get("unit") or (f"New Client Site #{custom_visit_id}" if custom_visit_id else "New Client Visit")
+                elif site_id:
+                    site_name = f"Site #{site_id}"
+                else:
+                    site_name = raw.get("unit") or "General Visit Site"
+
+            if not client_name and is_new_client:
+                client_name = "New Client"
+
             is_planned = bool(site_id and site_id in planned_site_ids)
             p_code = plan_info.plan_code if (is_planned and plan_info) else None
 
             resp = ReportService._map_general_report(
-                raw, dummy_meta, site_name, client_name, officer_summary.officer, is_planned, p_code
+                raw, dummy_meta, site_name, client_name, officer_summary.officer, is_planned, p_code,
+                is_new_client=is_new_client, custom_visit_id=custom_visit_id,
+                company_id=officer_summary.company_id, company_name=officer_summary.company_name,
+                is_eagle=officer_summary.is_eagle
             )
             general_reports.append(resp)
 
@@ -441,7 +555,8 @@ class ReportService:
                 SiteVisitSummary(
                     serial_no=serial_no,
                     site_id=site_id,
-                    site_name=resp.site_name or (f"Site #{site_id}" if site_id else "Unknown Site"),
+                    site_name=resp.site_name,
+                    client_name=resp.client_name,
                     visit_type="General Inspection",
                     check_in=resp.start_time,
                     check_out=resp.end_time,
@@ -449,6 +564,12 @@ class ReportService:
                     visit_date=resp.visit_date,
                     is_planned=is_planned,
                     plan_code=p_code,
+                    is_new_client=is_new_client,
+                    custom_visit_id=custom_visit_id,
+                    company_id=officer_summary.company_id,
+                    company_name=officer_summary.company_name,
+                    is_eagle=officer_summary.is_eagle,
+                    report_oid=resp.id,
                 )
             )
             serial_no += 1
@@ -500,6 +621,11 @@ class ReportService:
         fallback_officer: str,
         is_planned: bool = False,
         plan_code: Optional[str] = None,
+        is_new_client: bool = False,
+        custom_visit_id: Optional[int] = None,
+        company_id: Optional[int] = None,
+        company_name: Optional[str] = None,
+        is_eagle: bool = False,
     ) -> GeneralReportResponse:
         report_oid_str = str(raw.get("oid")) if raw.get("oid") is not None else None
         start_t = raw.get("check-in_time") or raw.get("start_time")
@@ -518,8 +644,14 @@ class ReportService:
             reason_of_visit=raw.get("reason_of_visit"),
             remark=raw.get("remark"),
             photos=ReportService._parse_photo_list(raw.get("photos")),
+            attachments=ReportService._parse_photo_list(raw.get("attachments")),
             is_planned=is_planned,
             plan_code=plan_code,
+            is_new_client=is_new_client,
+            custom_visit_id=custom_visit_id,
+            company_id=company_id,
+            company_name=company_name,
+            is_eagle=is_eagle,
         )
 
     @staticmethod
@@ -531,6 +663,11 @@ class ReportService:
         fallback_officer: str,
         is_planned: bool = False,
         plan_code: Optional[str] = None,
+        is_new_client: bool = False,
+        custom_visit_id: Optional[int] = None,
+        company_id: Optional[int] = None,
+        company_name: Optional[str] = None,
+        is_eagle: bool = False,
     ) -> DayReportResponse:
         report_oid_str = str(raw.get("oid")) if raw.get("oid") is not None else None
         start_t = raw.get("check-in_time") or raw.get("start_time")
@@ -539,8 +676,8 @@ class ReportService:
             id=report_oid_str,
             formatted_report_id=raw.get("report_id") or raw.get("formatted_report_id"),
             client_name=raw.get("client_name") or client_name,
-            unit=raw.get("unit"),
-            site_name=site_name or raw.get("site_name"),
+            unit=raw.get("unit") or site_name,
+            site_name=site_name or raw.get("site_name") or raw.get("unit"),
             shift=raw.get("shift"),
             visit_date=ReportService._format_date(raw.get("visit_date") or meta.visit_date),
             officer=raw.get("officer") or fallback_officer,
@@ -559,6 +696,11 @@ class ReportService:
             overall_remarks=raw.get("overall_remarks"),
             is_planned=is_planned,
             plan_code=plan_code,
+            is_new_client=is_new_client,
+            custom_visit_id=custom_visit_id,
+            company_id=company_id,
+            company_name=company_name,
+            is_eagle=is_eagle,
         )
 
     @staticmethod
@@ -570,6 +712,11 @@ class ReportService:
         fallback_officer: str,
         is_planned: bool = False,
         plan_code: Optional[str] = None,
+        is_new_client: bool = False,
+        custom_visit_id: Optional[int] = None,
+        company_id: Optional[int] = None,
+        company_name: Optional[str] = None,
+        is_eagle: bool = False,
     ) -> NightReportResponse:
         report_oid_str = str(raw.get("oid")) if raw.get("oid") is not None else None
         start_t = raw.get("check-in_time") or raw.get("start_time")
@@ -578,8 +725,8 @@ class ReportService:
             id=report_oid_str,
             formatted_report_id=raw.get("report_id") or raw.get("formatted_report_id"),
             client_name=raw.get("client_name") or client_name,
-            unit=raw.get("unit"),
-            site_name=site_name or raw.get("site_name"),
+            unit=raw.get("unit") or site_name,
+            site_name=site_name or raw.get("site_name") or raw.get("unit"),
             shift=raw.get("shift"),
             visit_date=ReportService._format_date(raw.get("visit_date") or meta.visit_date),
             officer=raw.get("officer") or fallback_officer,
@@ -598,6 +745,11 @@ class ReportService:
             officer_signature=raw.get("officer_signature"),
             is_planned=is_planned,
             plan_code=plan_code,
+            is_new_client=is_new_client,
+            custom_visit_id=custom_visit_id,
+            company_id=company_id,
+            company_name=company_name,
+            is_eagle=is_eagle,
         )
 
     @staticmethod

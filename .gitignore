@@ -47,10 +47,17 @@ am_backend/logs/
 *.sqlite3
 *.db
 
-# Temporary & Scratch files
+# Temporary, Backup, & Archive files
 scratch/
 am_backend/scratch/
 .system_generated/
+*.zip
+*_backup.*
+vigilo_login_export/
+am_backend/openapi.json
+
+# Persistent runtime uploads (never commit user uploads)
+am_backend/uploads/
 
 # OS and Editor files
 .DS_Store

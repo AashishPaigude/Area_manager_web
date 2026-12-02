@@ -7,11 +7,13 @@ export interface OfficerListItem {
   last_visit_date?: string | null;
   total_reports?: number;
   total_sites?: number;
+  visits_done?: number;
   punch_in?: string | null;
   punch_out?: string | null;
   hours_worked?: string | null;
   gps_status?: string | null;
   sites?: string[];
+  visits?: SiteVisitSummary[];
 }
 
 export interface OfficerSummary {
@@ -48,6 +50,7 @@ export interface SiteVisitSummary {
   serial_no: number;
   site_id?: number | null;
   site_name?: string | null;
+  client_name?: string | null;
   visit_type: string;
   check_in?: string | null;
   check_out?: string | null;
@@ -55,6 +58,9 @@ export interface SiteVisitSummary {
   visit_date?: string | null;
   is_planned?: boolean;
   plan_code?: string | null;
+  is_new_client?: boolean;
+  custom_visit_id?: number | null;
+  report_oid?: string | null;
 }
 
 export interface GeneralReportResponse {
@@ -69,10 +75,18 @@ export interface GeneralReportResponse {
   end_time?: string | null;
   personVisited?: string | null;
   reasonOfVisit?: string | null;
+  person_visited?: string | null;
+  reason_of_visit?: string | null;
   remark?: string | null;
   photos: string[];
+  attachments?: string[];
   is_planned?: boolean;
   plan_code?: string | null;
+  is_new_client?: boolean;
+  custom_visit_id?: number | null;
+  company_id?: number | null;
+  company_name?: string | null;
+  is_eagle?: boolean;
 }
 
 export interface DayReportResponse {
@@ -97,8 +111,12 @@ export interface DayReportResponse {
   lecture_details?: any;
   random_checking?: any;
   overall_remarks?: string | null;
+  remarks?: string | null;
   is_planned?: boolean;
   plan_code?: string | null;
+  company_id?: number | null;
+  company_name?: string | null;
+  is_eagle?: boolean;
 }
 
 export interface NightReportResponse {
@@ -122,9 +140,13 @@ export interface NightReportResponse {
   attachments: any[];
   status?: string | null;
   overall_remarks?: string | null;
+  remarks?: string | null;
   officer_signature?: string | null;
   is_planned?: boolean;
   plan_code?: string | null;
+  company_id?: number | null;
+  company_name?: string | null;
+  is_eagle?: boolean;
 }
 
 export interface PlanInfoSummary {

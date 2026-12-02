@@ -31,14 +31,15 @@ class UserContext(BaseModel):
         """Return list of authorized branch OIDs.
         For Admin, returns None (unrestricted).
         For Area Manager / other scoped users, returns list of allocated branch OIDs.
-        Distinguishes explicit empty list [] from None (missing allocation).
+        Automatically expands all Pune branches (3, 6, 18) as a unified scope.
         """
+        from app.utils.branch_scoping import expand_pune_branch_oids
         if self.is_admin():
             return None
         if self.allocated_branch_oids is not None:
-            return sorted(list(set(self.allocated_branch_oids)))
+            return expand_pune_branch_oids(self.allocated_branch_oids)
         if self.branch_oid is not None:
-            return [self.branch_oid]
+            return expand_pune_branch_oids(self.branch_oid)
         return []
 
     def validate_branch_access(self, requested_branch_oid: Optional[int]) -> Optional[int]:
@@ -46,15 +47,18 @@ class UserContext(BaseModel):
         - If requested_branch_oid is None: returns None.
         - If user is Admin: returns requested_branch_oid as-is.
         - If user is Area Manager:
-            If requested_branch_oid is in authorized branches: returns requested_branch_oid.
+            If requested_branch_oid is in authorized branches (or Pune unified): returns requested_branch_oid.
             Else: raises HTTPException 403 Forbidden.
         """
+        from app.utils.branch_scoping import PUNE_BRANCH_OIDS
         if requested_branch_oid is None:
             return None
         if self.is_admin():
             return requested_branch_oid
         allowed = self.get_authorized_branch_oids() or []
         if requested_branch_oid in allowed:
+            return requested_branch_oid
+        if requested_branch_oid in PUNE_BRANCH_OIDS and any(p in allowed for p in PUNE_BRANCH_OIDS):
             return requested_branch_oid
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -64,24 +68,27 @@ class UserContext(BaseModel):
     def resolve_scoped_branch_oids(self, requested_branch_oid: Optional[int] = None) -> Optional[List[int]]:
         """Returns the effective list of branch OIDs to filter by in queries.
         - If user is Admin:
-            If requested_branch_oid is provided: returns [requested_branch_oid].
+            If requested_branch_oid is provided: returns expanded Pune branches or [requested_branch_oid].
             Else: returns None (unrestricted).
         - If user is Area Manager / scoped user:
             If requested_branch_oid is provided:
-                Validates it against authorized branches; returns [requested_branch_oid].
+                Validates it against authorized branches; returns expanded Pune branches or [requested_branch_oid].
             Else:
-                Returns self.get_authorized_branch_oids() (e.g. [8, 13, 14]).
+                Returns self.get_authorized_branch_oids() (e.g. [8, 13, 14] or Pune [3, 6, 18]).
         """
+        from app.utils.branch_scoping import expand_pune_branch_oids, PUNE_BRANCH_OIDS
         if self.is_admin():
-            return [requested_branch_oid] if requested_branch_oid is not None else None
+            if requested_branch_oid is not None:
+                return expand_pune_branch_oids(requested_branch_oid)
+            return None
 
         allowed = self.get_authorized_branch_oids() or []
         if requested_branch_oid is not None:
-            if requested_branch_oid not in allowed:
+            if requested_branch_oid not in allowed and not (requested_branch_oid in PUNE_BRANCH_OIDS and any(p in allowed for p in PUNE_BRANCH_OIDS)):
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail=f"Access denied: Branch {requested_branch_oid} is not assigned to your account",
                 )
-            return [requested_branch_oid]
+            return expand_pune_branch_oids(requested_branch_oid)
         return allowed
 

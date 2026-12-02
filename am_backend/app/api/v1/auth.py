@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.dependencies.database import get_db
 from app.dependencies.auth import get_current_user_context
+from app.core.security import create_access_token
 from app.schemas.user_context import UserContext
 from app.services.user_service import UserService
 
@@ -25,7 +26,7 @@ class LoginResponse(BaseModel):
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
     """Authenticate user with username (user_id or emp_code) and password from USER_CREDENTIALS."""
     user_context = UserService.authenticate_user(db, payload.username, payload.password)
-    token = f"token_{user_context.user_id}"
+    token = create_access_token(user_context)
     return LoginResponse(
         access_token=token,
         token_type="bearer",

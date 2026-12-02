@@ -144,10 +144,26 @@ class DashboardRepository:
                 continue
 
             site_id = r.get("site_id")
-            site_name = r.get("site_name")
+            site_name = r.get("site_name") or r.get("unit")
+            custom_visit_id = r.get("custom_visit_id")
+            is_new_client = bool(custom_visit_id or not site_id)
+
             if site_id and not site_name:
                 s_row = db.execute(text("SELECT name FROM SITE WHERE oid = :oid LIMIT 1"), {"oid": site_id}).mappings().first()
                 if s_row: site_name = s_row.get("name")
+
+            if custom_visit_id and (not site_name or site_name == "Unknown Site"):
+                try:
+                    nc_row = db.execute(
+                        text("SELECT site_name, client_name FROM FIELD_OFFICER_NEW_CLIENT_VISITS WHERE oid = :cvid"),
+                        {"cvid": custom_visit_id}
+                    ).mappings().first()
+                    if nc_row and nc_row.get("site_name"):
+                        site_name = nc_row.get("site_name")
+                except Exception:
+                    pass
+
+            resolved_site = site_name or r.get("unit") or ("New Client Visit" if is_new_client else (f"Site #{site_id}" if site_id else "Day Visit Site"))
 
             check_in_raw = r.get("check-in_time") or r.get("start_time")
             check_out_raw = r.get("check-out_time") or r.get("end_time")
@@ -157,10 +173,12 @@ class DashboardRepository:
                 "report_oid": str(r.get("oid")),
                 "officer_id": emp_oid,
                 "site_id": site_id,
-                "site": site_name or (f"Site #{site_id}" if site_id else "Unknown Site"),
-                "site_name": site_name or (f"Site #{site_id}" if site_id else "Unknown Site"),
+                "site": resolved_site,
+                "site_name": resolved_site,
                 "visit_type": "Day Visit",
-                "purpose": "Day Visit",
+                "purpose": "New Client Visit" if is_new_client else "Day Visit",
+                "is_new_client": is_new_client,
+                "custom_visit_id": custom_visit_id,
                 "check_in_raw": check_in_raw,
                 "check_in": DashboardRepository._format_time(check_in_raw),
                 "checkIn": DashboardRepository._format_time(check_in_raw),
@@ -180,10 +198,26 @@ class DashboardRepository:
                 continue
 
             site_id = r.get("site_id")
-            site_name = r.get("site_name")
+            site_name = r.get("site_name") or r.get("unit")
+            custom_visit_id = r.get("custom_visit_id")
+            is_new_client = bool(custom_visit_id or not site_id)
+
             if site_id and not site_name:
                 s_row = db.execute(text("SELECT name FROM SITE WHERE oid = :oid LIMIT 1"), {"oid": site_id}).mappings().first()
                 if s_row: site_name = s_row.get("name")
+
+            if custom_visit_id and (not site_name or site_name == "Unknown Site"):
+                try:
+                    nc_row = db.execute(
+                        text("SELECT site_name, client_name FROM FIELD_OFFICER_NEW_CLIENT_VISITS WHERE oid = :cvid"),
+                        {"cvid": custom_visit_id}
+                    ).mappings().first()
+                    if nc_row and nc_row.get("site_name"):
+                        site_name = nc_row.get("site_name")
+                except Exception:
+                    pass
+
+            resolved_site = site_name or r.get("unit") or ("New Client Visit" if is_new_client else (f"Site #{site_id}" if site_id else "Night Visit Site"))
 
             check_in_raw = r.get("check-in_time") or r.get("start_time")
             check_out_raw = r.get("check-out_time") or r.get("end_time")
@@ -193,10 +227,12 @@ class DashboardRepository:
                 "report_oid": str(r.get("oid")),
                 "officer_id": emp_oid,
                 "site_id": site_id,
-                "site": site_name or (f"Site #{site_id}" if site_id else "Unknown Site"),
-                "site_name": site_name or (f"Site #{site_id}" if site_id else "Unknown Site"),
+                "site": resolved_site,
+                "site_name": resolved_site,
                 "visit_type": "Night Visit",
-                "purpose": "Night Visit",
+                "purpose": "New Client Visit" if is_new_client else "Night Visit",
+                "is_new_client": is_new_client,
+                "custom_visit_id": custom_visit_id,
                 "check_in_raw": check_in_raw,
                 "check_in": DashboardRepository._format_time(check_in_raw),
                 "checkIn": DashboardRepository._format_time(check_in_raw),
@@ -216,10 +252,26 @@ class DashboardRepository:
                 continue
 
             site_id = r.get("site_id")
-            site_name = r.get("site_name")
+            site_name = r.get("site_name") or r.get("unit")
+            custom_visit_id = r.get("custom_visit_id")
+            is_new_client = bool(custom_visit_id or not site_id)
+
             if site_id and not site_name:
                 s_row = db.execute(text("SELECT name FROM SITE WHERE oid = :oid LIMIT 1"), {"oid": site_id}).mappings().first()
                 if s_row: site_name = s_row.get("name")
+
+            if custom_visit_id and (not site_name or site_name == "Unknown Site"):
+                try:
+                    nc_row = db.execute(
+                        text("SELECT site_name, client_name FROM FIELD_OFFICER_NEW_CLIENT_VISITS WHERE oid = :cvid"),
+                        {"cvid": custom_visit_id}
+                    ).mappings().first()
+                    if nc_row and nc_row.get("site_name"):
+                        site_name = nc_row.get("site_name")
+                except Exception:
+                    pass
+
+            resolved_site = site_name or r.get("unit") or ("New Client Visit" if is_new_client else (f"Site #{site_id}" if site_id else "General Visit Site"))
 
             check_in_raw = r.get("check-in_time") or r.get("start_time")
             check_out_raw = r.get("check-out_time") or r.get("end_time")
@@ -229,10 +281,12 @@ class DashboardRepository:
                 "report_oid": str(r.get("oid")),
                 "officer_id": emp_oid,
                 "site_id": site_id,
-                "site": site_name or (f"Site #{site_id}" if site_id else "Unknown Site"),
-                "site_name": site_name or (f"Site #{site_id}" if site_id else "Unknown Site"),
+                "site": resolved_site,
+                "site_name": resolved_site,
                 "visit_type": "General Visit",
-                "purpose": "General Visit",
+                "purpose": "New Client Visit" if is_new_client else "General Visit",
+                "is_new_client": is_new_client,
+                "custom_visit_id": custom_visit_id,
                 "check_in_raw": check_in_raw,
                 "check_in": DashboardRepository._format_time(check_in_raw),
                 "checkIn": DashboardRepository._format_time(check_in_raw),

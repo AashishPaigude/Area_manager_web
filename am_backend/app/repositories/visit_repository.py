@@ -88,9 +88,10 @@ class VisitRepository:
         Admin (all None) -> returns None (unrestricted).
         Distinguishes explicit [] (zero branches allowed) from None (missing allocation).
         """
+        from app.utils.branch_scoping import expand_pune_branch_oids, PUNE_BRANCH_OIDS
         # Case 1: Explicit permitted-branch list provided (including explicit [] for zero branches)
         if allocated_branch_oids is not None:
-            return sorted(list(set(allocated_branch_oids)))
+            return expand_pune_branch_oids(allocated_branch_oids)
 
         # Case 2: Missing allocation value (allocated_branch_oids is None): fallback to DB allocation query
         if area_manager_oid is not None:
@@ -104,11 +105,11 @@ class VisitRepository:
                 if r is not None
             ]
             if alloc_branches:
-                return sorted(list(set(alloc_branches)))
+                return expand_pune_branch_oids(alloc_branches)
 
         # Case 3: Legacy single-branch fallback for Area Managers without allocation rows
         if user_branch_oid is not None:
-            return [user_branch_oid]
+            return expand_pune_branch_oids(user_branch_oid)
 
         # Case 4: Unrestricted Admin sentinel (all None)
         return None
@@ -131,7 +132,16 @@ class VisitRepository:
             if len(allowed) == 0:
                 return []
             query = query.filter(Branch.oid.in_(allowed))
-        return query.order_by(Branch.name.asc()).all()
+        branches = query.order_by(Branch.name.asc()).all()
+        deduped = []
+        seen = set()
+        for b in branches:
+            norm = (b.name or "").strip().lower()
+            if norm in seen:
+                continue
+            seen.add(norm)
+            deduped.append(b)
+        return deduped
 
     @staticmethod
     def get_clients(
@@ -171,15 +181,20 @@ class VisitRepository:
         """
         Retrieve sites from the SITE table with optional branch_oid, client_oid, user_branch_oid, and area_manager_oid filtering.
         """
-        query = db.query(Site)
+        query = (
+            db.query(Site, Client.name.label("client_name"))
+            .outerjoin(Client, Site.CLIENTT == Client.oid)
+        )
         allowed = VisitRepository._resolve_allowed_branches(
             db, user_branch_oid=user_branch_oid, area_manager_oid=area_manager_oid, allocated_branch_oids=allocated_branch_oids
         )
 
         if branch_oid is not None:
-            if allowed is not None and branch_oid not in allowed:
+            from app.utils.branch_scoping import expand_pune_branch_oids, PUNE_BRANCH_OIDS
+            target_b = expand_pune_branch_oids(branch_oid) or [branch_oid]
+            if allowed is not None and not any(b in allowed for b in target_b):
                 return []
-            query = query.filter(Site.BRANCH == branch_oid)
+            query = query.filter(Site.BRANCH.in_(target_b))
         elif allowed is not None:
             if len(allowed) == 0:
                 return []
@@ -191,12 +206,22 @@ class VisitRepository:
         sites = query.order_by(Site.name.asc()).all()
 
         result = []
-        for site in sites:
+        for row in sites:
+            if hasattr(row, "Site"):
+                site = row.Site
+                client_name = getattr(row, "client_name", None)
+            elif isinstance(row, (tuple, list)):
+                site = row[0]
+                client_name = row[1] if len(row) > 1 else None
+            else:
+                site = row
+                client_name = getattr(site, "client_name", None)
             result.append({
                 "oid": site.oid,
                 "name": site.name,
                 "branch_oid": site.BRANCH,
-                "client_oid": site.CLIENTT
+                "client_oid": site.CLIENTT,
+                "client_name": client_name
             })
         return result
 
@@ -319,10 +344,12 @@ class VisitRepository:
 
         # Filters
         if branch_oid is not None:
+            from app.utils.branch_scoping import expand_pune_branch_oids
+            target_b = expand_pune_branch_oids(branch_oid) or [branch_oid]
             if area_manager_oid is not None:
                 query = query.filter(
                     and_(
-                        Employee.BRANCH == branch_oid,
+                        Employee.BRANCH.in_(target_b),
                         or_(
                             Employee.AREA_MANAGER_OID.is_(None),
                             Employee.AREA_MANAGER_OID == area_manager_oid,
@@ -330,7 +357,7 @@ class VisitRepository:
                     )
                 )
             else:
-                query = query.filter(Employee.BRANCH == branch_oid)
+                query = query.filter(Employee.BRANCH.in_(target_b))
         elif allowed is not None:
             if len(allowed) == 0:
                 return []

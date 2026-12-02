@@ -1,5 +1,6 @@
 import React from "react";
 import { CompanyHeaderLogo } from "./CompanyHeaderLogo";
+import { resolveMediaUrl, isVideoMedia } from "@/lib/media";
 
 interface GeneralVisitReportTemplateProps {
   report: {
@@ -16,7 +17,11 @@ interface GeneralVisitReportTemplateProps {
     reasonOfVisit?: string;
     remark?: string;
     photos?: string[];
+    attachments?: string[];
+    isNewClient?: boolean;
+    customVisitId?: number | null;
   };
+  siteIndex?: string | number;
   hideTitle?: boolean;
   hideLogo?: boolean;
   hideHeader?: boolean;
@@ -26,8 +31,12 @@ export function GeneralVisitReportTemplate({ report, hideTitle = false, hideLogo
   const clientName = report?.clientName || "N/A";
   const siteName = report?.siteName || "N/A";
   const visitDate = report?.visitDate || report?.createdOn || "N/A";
-  const photosList = Array.isArray(report?.photos) ? report.photos : [];
-  const photoCount = photosList.length;
+  const isNewClient = Boolean(report?.isNewClient || report?.customVisitId);
+
+  const rawPhotos = Array.isArray(report?.photos) ? report.photos : [];
+  const rawAttachments = Array.isArray(report?.attachments) ? report.attachments : [];
+  const allMedia = Array.from(new Set([...rawPhotos, ...rawAttachments])).filter(Boolean);
+  const mediaCount = allMedia.length;
 
   const formatDateToDMY = (dateStr: string) => {
     if (!dateStr || dateStr === "N/A") return "N/A";
@@ -76,9 +85,16 @@ export function GeneralVisitReportTemplate({ report, hideTitle = false, hideLogo
           <div className="flex justify-between items-end gap-4">
             <div className="flex flex-col min-w-0 shrink max-w-[65%]">
               {!hideTitle && (
-                <h1 className="text-sm font-black text-[#1e3a8a] leading-tight uppercase tracking-tight w-fit">
-                  FIELD OFFICER GENERAL VISIT REPORT
-                </h1>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="text-sm font-black text-[#1e3a8a] leading-tight uppercase tracking-tight w-fit">
+                    FIELD OFFICER GENERAL VISIT REPORT
+                  </h1>
+                  {isNewClient && (
+                    <span className="px-2 py-0.5 text-[9px] font-extrabold bg-purple-600 text-white rounded-full uppercase tracking-wider shadow-2xs">
+                      ★ New Client Visit
+                    </span>
+                  )}
+                </div>
               )}
               <span className="text-[10px] font-bold text-slate-800 mt-1 uppercase font-mono break-all">
                 REPORT ID : {reportIdStr}
@@ -93,8 +109,13 @@ export function GeneralVisitReportTemplate({ report, hideTitle = false, hideLogo
 
       {/* General Information Block */}
       <div className="mb-6 pdf-avoid-card">
-        <div className="bg-[#1e3a8a] text-white text-[11px] font-extrabold uppercase tracking-wider px-4 py-2 rounded-t-lg border-l-4 border-indigo-400 pdf-section-title">
-          General Information
+        <div className="bg-[#1e3a8a] text-white text-[11px] font-extrabold uppercase tracking-wider px-4 py-2 rounded-t-lg border-l-4 border-indigo-400 pdf-section-title flex items-center justify-between">
+          <span>General Information</span>
+          {isNewClient && (
+            <span className="bg-purple-500/30 text-white border border-purple-300/40 text-[9px] font-bold px-2 py-0.5 rounded-full tracking-wider">
+              NEW CLIENT ONBOARDING
+            </span>
+          )}
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 border border-t-0 border-slate-200 bg-slate-50/70 rounded-b-lg">
           <div>
@@ -103,7 +124,14 @@ export function GeneralVisitReportTemplate({ report, hideTitle = false, hideLogo
           </div>
           <div>
             <label className="block text-[10px] font-bold text-slate-500 uppercase">Site Name</label>
-            <span className="text-xs font-semibold text-slate-900 break-words">{siteName}</span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-xs font-semibold text-slate-900 break-words">{siteName}</span>
+              {isNewClient && (
+                <span className="text-[9px] font-extrabold text-purple-700 bg-purple-100 border border-purple-200 rounded px-1.5 py-0.2">
+                  New Client
+                </span>
+              )}
+            </div>
           </div>
           <div>
             <label className="block text-[10px] font-bold text-slate-500 uppercase">Visit Date</label>
@@ -111,7 +139,9 @@ export function GeneralVisitReportTemplate({ report, hideTitle = false, hideLogo
           </div>
           <div>
             <label className="block text-[10px] font-bold text-slate-500 uppercase">Visit Type</label>
-            <span className="text-xs font-semibold text-slate-900">General Visit</span>
+            <span className="text-xs font-semibold text-slate-900">
+              {isNewClient ? "New Client Visit" : "General Visit"}
+            </span>
           </div>
 
           <div>
@@ -127,9 +157,11 @@ export function GeneralVisitReportTemplate({ report, hideTitle = false, hideLogo
             <span className="text-xs font-semibold text-slate-900">{formatTo12Hour(report?.endTime || "—")}</span>
           </div>
 
-          <div className="col-span-2 md:col-span-4">
-            <label className="block text-[10px] font-bold text-slate-500 uppercase">Photo Evidence</label>
-            <span className="text-xs font-semibold text-slate-900">{photoCount} {photoCount === 1 ? "Photo" : "Photos"}</span>
+          <div>
+            <label className="block text-[10px] font-bold text-slate-500 uppercase">Media Evidence</label>
+            <span className="text-xs font-semibold text-slate-900">
+              {mediaCount} {mediaCount === 1 ? "Item" : "Items"}
+            </span>
           </div>
         </div>
       </div>
@@ -147,7 +179,7 @@ export function GeneralVisitReportTemplate({ report, hideTitle = false, hideLogo
           <div className="col-span-3">
             <label className="block text-[10px] font-bold text-slate-500 uppercase">Reason of Visit</label>
             <span className="text-xs font-medium text-slate-700 whitespace-pre-line break-words">
-              {report?.reasonOfVisit || "Routine Inspection"}
+              {report?.reasonOfVisit || (isNewClient ? "New Client Discussion & Site Survey" : "Routine Inspection")}
             </span>
           </div>
         </div>
@@ -163,19 +195,45 @@ export function GeneralVisitReportTemplate({ report, hideTitle = false, hideLogo
         </div>
       </div>
 
-      {/* Photo Evidence Gallery */}
-      {photoCount > 0 && (
+      {/* Photo & Video Evidence Gallery */}
+      {mediaCount > 0 && (
         <div className="mb-6 pdf-avoid-card">
           <div className="bg-[#1e3a8a] text-white text-[11px] font-extrabold uppercase tracking-wider px-4 py-2 rounded-t-lg border-l-4 border-indigo-400 pdf-section-title">
-            Photo Evidence
+            Photo & Video Evidence
           </div>
           <div className="border border-t-0 border-slate-200 rounded-b-lg p-4 bg-slate-50 shadow-sm">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {photosList.map((photo, pIdx) => (
-                <div key={pIdx} className="aspect-square rounded-lg overflow-hidden border border-slate-300 bg-slate-100 flex items-center justify-center shadow-2xs">
-                  <img src={photo} alt={`Evidence ${pIdx + 1}`} className="w-full h-full object-cover" />
-                </div>
-              ))}
+              {allMedia.map((mediaItem, pIdx) => {
+                const resolvedUrl = resolveMediaUrl(mediaItem);
+                const isVideo = isVideoMedia(mediaItem);
+
+                return (
+                  <div
+                    key={pIdx}
+                    className="aspect-square rounded-lg overflow-hidden border border-slate-300 bg-slate-100 flex items-center justify-center shadow-2xs relative group"
+                  >
+                    {isVideo ? (
+                      <video
+                        src={resolvedUrl}
+                        controls
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <img
+                        src={resolvedUrl}
+                        alt={`Evidence ${pIdx + 1}`}
+                        className="w-full h-full object-cover cursor-pointer transition-transform duration-200 hover:scale-105"
+                        onClick={() => window.open(resolvedUrl, "_blank")}
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          target.onerror = null;
+                          target.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'><rect width='18' height='18' x='3' y='3' rx='2'/><circle cx='9' cy='9' r='2'/><path d='m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21'/></svg>";
+                        }}
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

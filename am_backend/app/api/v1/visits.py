@@ -3,7 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 from app.dependencies.database import get_db
-from app.dependencies.auth import get_current_user_context
+from app.dependencies.auth import get_current_user_context, require_manager_or_admin_context
 from app.schemas.user_context import UserContext
 from app.schemas.visit import (
     FieldOfficerListResponse,
@@ -145,7 +145,7 @@ def list_visit_plans(
 @router.post("/plans", response_model=PlanDetailResponse, status_code=status.HTTP_201_CREATED)
 def create_visit_plan(
     payload: CreatePlanRequest,
-    current_user: UserContext = Depends(get_current_user_context),
+    current_user: UserContext = Depends(require_manager_or_admin_context),
     db: Session = Depends(get_db)
 ) -> PlanDetailResponse:
     """
@@ -185,7 +185,7 @@ def get_visit_plan(
 def update_visit_plan_header(
     plan_oid: int,
     payload: UpdatePlanHeaderRequest,
-    current_user: UserContext = Depends(get_current_user_context),
+    current_user: UserContext = Depends(require_manager_or_admin_context),
     db: Session = Depends(get_db)
 ) -> PlanDetailResponse:
     """
@@ -205,7 +205,7 @@ def update_visit_plan_header(
 @router.delete("/plans/{plan_oid}", response_model=GenericSuccessResponse)
 def delete_visit_plan(
     plan_oid: int,
-    current_user: UserContext = Depends(get_current_user_context),
+    current_user: UserContext = Depends(require_manager_or_admin_context),
     db: Session = Depends(get_db)
 ) -> GenericSuccessResponse:
     """
@@ -224,7 +224,7 @@ def delete_visit_plan(
 @router.post("/plans/{plan_oid}/duplicate", response_model=PlanDetailResponse, status_code=status.HTTP_201_CREATED)
 def duplicate_visit_plan(
     plan_oid: int,
-    current_user: UserContext = Depends(get_current_user_context),
+    current_user: UserContext = Depends(require_manager_or_admin_context),
     db: Session = Depends(get_db)
 ) -> PlanDetailResponse:
     """
@@ -244,7 +244,7 @@ def duplicate_visit_plan(
 def add_site_to_plan(
     plan_oid: int,
     payload: AddSiteToPlanRequest,
-    current_user: UserContext = Depends(get_current_user_context),
+    current_user: UserContext = Depends(require_manager_or_admin_context),
     db: Session = Depends(get_db)
 ) -> ConfiguredSiteResponse:
     """
@@ -266,7 +266,7 @@ def update_site_frequency(
     plan_oid: int,
     frequency_oid: int,
     payload: UpdateSiteFrequencyRequest,
-    current_user: UserContext = Depends(get_current_user_context),
+    current_user: UserContext = Depends(require_manager_or_admin_context),
     db: Session = Depends(get_db)
 ) -> ConfiguredSiteResponse:
     """
@@ -288,7 +288,7 @@ def update_site_frequency(
 def remove_site_from_plan(
     plan_oid: int,
     frequency_oid: int,
-    current_user: UserContext = Depends(get_current_user_context),
+    current_user: UserContext = Depends(require_manager_or_admin_context),
     db: Session = Depends(get_db)
 ) -> GenericSuccessResponse:
     """
@@ -308,7 +308,7 @@ def remove_site_from_plan(
 @router.put("/plans/{plan_oid}/publish", response_model=PlanDetailResponse)
 def publish_visit_plan(
     plan_oid: int,
-    current_user: UserContext = Depends(get_current_user_context),
+    current_user: UserContext = Depends(require_manager_or_admin_context),
     db: Session = Depends(get_db)
 ) -> PlanDetailResponse:
     """
@@ -327,7 +327,7 @@ def publish_visit_plan(
 @router.put("/plans/{plan_oid}/unpublish", response_model=PlanDetailResponse)
 def unpublish_visit_plan(
     plan_oid: int,
-    current_user: UserContext = Depends(get_current_user_context),
+    current_user: UserContext = Depends(require_manager_or_admin_context),
     db: Session = Depends(get_db)
 ) -> PlanDetailResponse:
     """
@@ -349,7 +349,7 @@ def unpublish_visit_plan(
 def add_custom_visit_to_plan(
     plan_oid: int,
     payload: CreateCustomVisitRequest,
-    current_user: UserContext = Depends(get_current_user_context),
+    current_user: UserContext = Depends(require_manager_or_admin_context),
     db: Session = Depends(get_db)
 ) -> CustomVisitSingleResponse:
     """
@@ -390,7 +390,7 @@ def get_custom_visits_for_plan(
 def remove_custom_visit_from_plan(
     plan_oid: int,
     record_oid: int,
-    current_user: UserContext = Depends(get_current_user_context),
+    current_user: UserContext = Depends(require_manager_or_admin_context),
     db: Session = Depends(get_db)
 ) -> GenericSuccessResponse:
     """

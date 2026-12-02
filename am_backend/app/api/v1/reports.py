@@ -3,6 +3,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from app.core.security import sign_upload_list
 from app.dependencies.database import get_db
 from app.dependencies.auth import get_current_user_context
 from app.schemas.user_context import UserContext
@@ -55,7 +56,7 @@ def get_combined_report(
 ) -> CombinedReportResponse:
     """Get consolidated Combined Officer Operations Report for a selected officer scoped by user branch / AM context."""
     scoped_branches = current_user.resolve_scoped_branch_oids(None)
-    return ReportService.get_combined_report(
+    result = ReportService.get_combined_report(
         db=db,
         employee_oid=employee_oid,
         from_date=from_date,
@@ -65,4 +66,8 @@ def get_combined_report(
         area_manager_oid=current_user.area_manager_oid,
         user_branch_oids=scoped_branches,
     )
+    for rep in (result.general_reports + result.day_reports + result.night_reports):
+        rep.photos = sign_upload_list(rep.photos, current_user)
+        rep.attachments = sign_upload_list(rep.attachments, current_user)
+    return result
 

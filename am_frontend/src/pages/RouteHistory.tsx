@@ -750,7 +750,9 @@ export default function RouteHistory() {
       const params = new URLSearchParams(window.location.search);
       const val = params.get("date");
       if (val) return val;
-    } catch {}
+    } catch {
+      // Ignore URLSearchParams parse errors
+    }
     const d = new Date();
     return d.toISOString().split("T")[0];
   });
@@ -797,7 +799,7 @@ export default function RouteHistory() {
   const filteredOfficers = useMemo(() => {
     if (selectedBranch === "ALL") return officers;
     const bOid = Number(selectedBranch);
-    return officers.filter(o => o.branch_oid === bOid);
+    return officers.filter(o => o.branch_oid != null && Number(o.branch_oid) === bOid);
   }, [officers, selectedBranch]);
 
   // Reset selected trip when officer or date changes
@@ -1397,11 +1399,17 @@ export default function RouteHistory() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">All Branches</SelectItem>
-              {branches.map(b => (
-                <SelectItem key={b.oid} value={String(b.oid)}>
-                  {b.name}
-                </SelectItem>
-              ))}
+              {branches.map(b => {
+                const isDuplicateName = branches.filter(x => x.name.trim().toLowerCase() === b.name.trim().toLowerCase()).length > 1;
+                const branchLabel = isDuplicateName
+                  ? `${b.name} (${b.short_name || `Branch #${b.oid}`})`
+                  : (b.short_name ? `${b.name} (${b.short_name})` : b.name);
+                return (
+                  <SelectItem key={b.oid} value={String(b.oid)}>
+                    {branchLabel}
+                  </SelectItem>
+                );
+              })}
             </SelectContent>
           </Select>
         )}
@@ -2031,7 +2039,7 @@ export default function RouteHistory() {
 
                       {/* Daily Duty Punch-Out Flag (Only if Punched Out) OR Current Active Location */}
                       {waypoints.length > 1 && (
-                        Boolean(attendance?.punch_out) ? (
+                        attendance?.punch_out ? (
                           <Marker
                             position={[
                               attendance?.punch_out_lat ?? waypoints[waypoints.length - 1].lat,

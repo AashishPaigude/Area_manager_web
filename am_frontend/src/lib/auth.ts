@@ -28,7 +28,7 @@ export interface StoredUser extends UserIdentity {
 export const DEV_USERS: UserIdentity[] = [];
 
 export const getStoredUserIdentity = (): UserIdentity | null => {
-  const raw = sessionStorage.getItem("user");
+  const raw = sessionStorage.getItem("user") || localStorage.getItem("user");
   if (!raw) {
     return null;
   }
@@ -60,6 +60,25 @@ export const setStoredUserIdentity = (identity: UserIdentity): void => {
   sessionStorage.setItem("user", JSON.stringify(identity));
 };
 
+export const getStoredAccessToken = (): string | null => {
+  return (
+    sessionStorage.getItem("access_token") ||
+    localStorage.getItem("access_token") ||
+    sessionStorage.getItem("auth_token") ||
+    localStorage.getItem("auth_token") ||
+    null
+  );
+};
+
+export const clearAuthStorage = (): void => {
+  sessionStorage.removeItem("access_token");
+  sessionStorage.removeItem("auth_token");
+  sessionStorage.removeItem("user");
+  localStorage.removeItem("access_token");
+  localStorage.removeItem("auth_token");
+  localStorage.removeItem("user");
+};
+
 export const getStoredUser = (): StoredUser | null => {
   const identity = getStoredUserIdentity();
   if (!identity) return null;
@@ -86,6 +105,14 @@ export const hasAllowedRole = (allowedRoles: string[]): boolean => {
 
 export const canManageChecklists = (): boolean => {
   const role = getCurrentRole();
-  return role ? role.toLowerCase() === ROLE_ADMIN.toLowerCase() : false;
+  if (!role) return false;
+  const r = role.toLowerCase();
+  return (
+    r === ROLE_ADMIN.toLowerCase() ||
+    r === ROLE_AREA_MANAGER.toLowerCase() ||
+    r === ROLE_MANAGER.toLowerCase() ||
+    r.includes("manager") ||
+    r.includes("admin")
+  );
 };
 

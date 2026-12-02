@@ -1,5 +1,6 @@
 import React from "react";
 import { CompanyHeaderLogo } from "./CompanyHeaderLogo";
+import { resolveMediaUrl, isVideoMedia } from "@/lib/media";
 
 interface NightVisitReportTemplateProps {
   report: {
@@ -22,6 +23,7 @@ interface NightVisitReportTemplateProps {
     randomChecking?: string;
     suggestions?: string;
   };
+  siteIndex?: string | number;
   hideTitle?: boolean;
   hideLogo?: boolean;
   hideHeader?: boolean;
@@ -261,22 +263,36 @@ export function NightVisitReportTemplate({ report, hideTitle = false, hideLogo =
       {photoCount > 0 && (
         <div className="mb-6 pdf-avoid-card">
           <div className="bg-[#1e3a8a] text-white text-[11px] font-extrabold uppercase tracking-wider px-4 py-2 rounded-t-lg border-l-4 border-indigo-400 pdf-section-title">
-            3. Photo Evidence
+            3. Photo & Video Evidence
           </div>
           <div className="border border-t-0 border-slate-200 rounded-b-lg p-4 bg-slate-50 shadow-sm">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {photosList.map((photo, pIdx) => (
-                <div
-                  key={pIdx}
-                  className="aspect-square rounded-lg overflow-hidden border border-slate-300 bg-slate-100 flex items-center justify-center shadow-2xs"
-                >
-                  <img
-                    src={photo}
-                    alt={`Evidence ${pIdx + 1}`}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              ))}
+              {photosList.map((photo, pIdx) => {
+                const resolvedUrl = resolveMediaUrl(photo);
+                const isVideo = isVideoMedia(photo);
+                return (
+                  <div
+                    key={pIdx}
+                    className="aspect-square rounded-lg overflow-hidden border border-slate-300 bg-slate-100 flex items-center justify-center shadow-2xs relative"
+                  >
+                    {isVideo ? (
+                      <video src={resolvedUrl} controls className="w-full h-full object-cover" />
+                    ) : (
+                      <img
+                        src={resolvedUrl}
+                        alt={`Evidence ${pIdx + 1}`}
+                        className="w-full h-full object-cover cursor-pointer transition-transform duration-200 hover:scale-105"
+                        onClick={() => window.open(resolvedUrl, "_blank")}
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          target.onerror = null;
+                          target.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'><rect width='18' height='18' x='3' y='3' rx='2'/><circle cx='9' cy='9' r='2'/><path d='m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21'/></svg>";
+                        }}
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

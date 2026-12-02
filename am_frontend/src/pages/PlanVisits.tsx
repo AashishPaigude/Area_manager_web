@@ -1564,7 +1564,9 @@ export default function PlanVisits() {
                 variant="outline" 
                 disabled={isSubmitting || planStatus === "PUBLISHED" || (siteVisits.length === 0 && customVisits.length === 0)}
                 className="h-9 text-xs font-semibold rounded-full px-4 bg-white dark:bg-card border-border shadow-xs hover:bg-slate-50 dark:hover:bg-slate-800"
-                onClick={handleSaveDraftPlan}
+                onClick={() => {
+                  void handleSaveDraftPlan();
+                }}
               >
                 {isSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null} Save Draft
               </Button>

@@ -10,6 +10,7 @@ export interface FieldOfficer {
 export interface Branch {
   oid: number;
   name: string;
+  short_name?: string | null;
 }
 
 export interface Client {
@@ -22,6 +23,7 @@ export interface SiteItem {
   name: string;
   branch_oid?: number | null;
   client_oid?: number | null;
+  client_name?: string | null;
 }
 
 export interface CreatePlanRequestPayload {
@@ -182,10 +184,12 @@ export const getBranches = async (): Promise<Branch[]> => {
 };
 
 /**
- * Fetch all clients.
+ * Fetch all clients with optional branch_oid filter.
  */
-export const getClients = async (): Promise<Client[]> => {
-  const response = await api.get<GenericListResponse<Client>>('/api/v1/visits/clients');
+export const getClients = async (branchOid?: number | null): Promise<Client[]> => {
+  const params: Record<string, number> = {};
+  if (branchOid) params.branch_oid = branchOid;
+  const response = await api.get<GenericListResponse<Client>>('/api/v1/visits/clients', { params });
   return response.data.data;
 };
 

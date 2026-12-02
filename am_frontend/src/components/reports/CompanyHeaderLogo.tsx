@@ -30,15 +30,24 @@ export function resolveCompanyDetails(reportOrOfficer?: any): CompanyDetails {
       logoSrc: "/eagle_logo.png",
     };
   }
+  if (reportOrOfficer.is_eagle === false || reportOrOfficer.isEagle === false) {
+    return {
+      isEagle: false,
+      companyName: reportOrOfficer.company_name || reportOrOfficer.companyName || "Unique Delta Force Security Pvt. Ltd.",
+      companyShortName: "UDF",
+      logoSrc: "/udf_logo.png",
+    };
+  }
 
-  // Check company ID (4 = Eagle/EISPL, 1 = UDF)
-  const compId = Number(
+  // Check company ID from EMPLOYEE table (4 = Eagle/EISPL, 1 = UDF)
+  const rawCompId =
     reportOrOfficer.company_id ??
     reportOrOfficer.companyId ??
     reportOrOfficer.COMPANY ??
     reportOrOfficer.officer?.company_id ??
-    reportOrOfficer.officer?.companyId
-  );
+    reportOrOfficer.officer?.companyId;
+
+  const compId = rawCompId !== undefined && rawCompId !== null && rawCompId !== "" ? Number(rawCompId) : NaN;
   if (compId === 4) {
     return {
       isEagle: true,
@@ -47,8 +56,16 @@ export function resolveCompanyDetails(reportOrOfficer?: any): CompanyDetails {
       logoSrc: "/eagle_logo.png",
     };
   }
+  if (compId === 1) {
+    return {
+      isEagle: false,
+      companyName: "Unique Delta Force Security Pvt. Ltd.",
+      companyShortName: "UDF",
+      logoSrc: "/udf_logo.png",
+    };
+  }
 
-  // Check strings in company name or officer name
+  // Check strings in company name (never use officer surname)
   const compName = String(
     reportOrOfficer.company_name ||
     reportOrOfficer.companyName ||
@@ -57,22 +74,7 @@ export function resolveCompanyDetails(reportOrOfficer?: any): CompanyDetails {
     ""
   ).toLowerCase();
 
-  const officerName = String(
-    reportOrOfficer.officer ||
-    reportOrOfficer.officer_name ||
-    reportOrOfficer.officerName ||
-    reportOrOfficer.officer?.officer ||
-    reportOrOfficer.name ||
-    ""
-  ).toLowerCase();
-
-  const isEagle = (
-    compId === 4 ||
-    compName.includes("eagle") ||
-    compName.includes("eispl") ||
-    officerName.includes("kenjale") ||
-    officerName.includes("bhosale")
-  );
+  const isEagle = compName.includes("eagle") || compName.includes("eispl");
 
   return {
     isEagle,

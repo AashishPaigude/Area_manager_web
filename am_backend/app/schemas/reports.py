@@ -49,6 +49,7 @@ class SiteVisitSummary(BaseModel):
     serial_no: int
     site_id: Optional[int] = None
     site_name: Optional[str] = None
+    client_name: Optional[str] = None
     visit_type: str
     check_in: Optional[str] = None
     check_out: Optional[str] = None
@@ -56,6 +57,15 @@ class SiteVisitSummary(BaseModel):
     visit_date: Optional[str] = None
     is_planned: Optional[bool] = False
     plan_code: Optional[str] = None
+    is_new_client: Optional[bool] = False
+    custom_visit_id: Optional[int] = None
+    company_id: Optional[int] = None
+    company_name: Optional[str] = None
+    is_eagle: Optional[bool] = False
+    company_id: Optional[int] = None
+    company_name: Optional[str] = None
+    is_eagle: Optional[bool] = False
+    report_oid: Optional[str] = None
 
 
 class GeneralReportResponse(BaseModel):
@@ -76,8 +86,14 @@ class GeneralReportResponse(BaseModel):
     reason_of_visit: Optional[str] = None
     remark: Optional[str] = None
     photos: List[str] = Field(default_factory=list)
+    attachments: List[Any] = Field(default_factory=list)
     is_planned: Optional[bool] = False
     plan_code: Optional[str] = None
+    is_new_client: Optional[bool] = False
+    custom_visit_id: Optional[int] = None
+    company_id: Optional[int] = None
+    company_name: Optional[str] = None
+    is_eagle: Optional[bool] = False
 
 
 class DayReportResponse(BaseModel):
@@ -108,6 +124,14 @@ class DayReportResponse(BaseModel):
     overall_remarks: Optional[str] = None
     is_planned: Optional[bool] = False
     plan_code: Optional[str] = None
+    is_new_client: Optional[bool] = False
+    custom_visit_id: Optional[int] = None
+    company_id: Optional[int] = None
+    company_name: Optional[str] = None
+    is_eagle: Optional[bool] = False
+    company_id: Optional[int] = None
+    company_name: Optional[str] = None
+    is_eagle: Optional[bool] = False
 
 
 class NightReportResponse(BaseModel):
@@ -138,6 +162,14 @@ class NightReportResponse(BaseModel):
     officer_signature: Optional[str] = None
     is_planned: Optional[bool] = False
     plan_code: Optional[str] = None
+    is_new_client: Optional[bool] = False
+    custom_visit_id: Optional[int] = None
+    company_id: Optional[int] = None
+    company_name: Optional[str] = None
+    is_eagle: Optional[bool] = False
+    company_id: Optional[int] = None
+    company_name: Optional[str] = None
+    is_eagle: Optional[bool] = False
 
 
 class PlanInfoSummary(BaseModel):

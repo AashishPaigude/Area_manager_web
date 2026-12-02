@@ -2,8 +2,8 @@ from typing import Any, Dict
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 import logging
-import bcrypt
 
+from app.core.security import verify_password, hash_password
 from app.enums.role_type import RoleType
 from app.schemas.user_context import UserContext
 from app.repositories.user_repository import UserRepository
@@ -70,12 +70,18 @@ class UserService:
             branch_oid = user_data.get("branch_oid")
             role_val = raw_role
 
+        from app.utils.branch_scoping import expand_pune_branch_oids, PUNE_BRANCH_OIDS
         staff_oid = user_data.get("staff_oid")
         allocated_branches = []
         if staff_oid:
             allocated_branches = UserRepository.get_allocated_branches_for_staff(db, staff_oid)
         if not allocated_branches and branch_oid is not None:
             allocated_branches = [branch_oid]
+        if allocated_branches or branch_oid:
+            all_b = list(allocated_branches)
+            if branch_oid:
+                all_b.append(branch_oid)
+            allocated_branches = expand_pune_branch_oids(all_b) or []
 
         return UserContext(
             user_account_oid=user_data["user_account_oid"],
@@ -162,11 +168,20 @@ class UserService:
             )
 
         stored_password = str(creds.get("password") or "")
-        if password != stored_password and password.strip() != stored_password.strip():
+        is_valid, needs_rehash = verify_password(password, stored_password)
+        if not is_valid:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid username or password",
             )
+
+        if needs_rehash and creds.get("oid") is not None:
+            try:
+                new_hash = hash_password(password)
+                UserRepository.update_credential_password_hash(db, int(creds["oid"]), new_hash)
+            except Exception:
+                db.rollback()
+                logger.warning(f"Could not upgrade legacy credential hash for user_account_oid={creds.get('user_account_oid')}")
 
         user_account_oid = creds["user_account_oid"]
         return UserService.get_user_context(db, user_account_oid)

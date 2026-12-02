@@ -132,7 +132,8 @@ class VisitService:
         data = [
             BranchItem(
                 oid=b.oid,
-                name=b.name
+                name=b.name,
+                short_name=getattr(b, "short_name", None),
             )
             for b in branches
         ]
@@ -192,7 +193,8 @@ class VisitService:
                 oid=s["oid"],
                 name=s["name"],
                 branch_oid=s["branch_oid"],
-                client_oid=s["client_oid"]
+                client_oid=s["client_oid"],
+                client_name=s.get("client_name")
             )
             for s in sites
         ]
@@ -820,6 +822,8 @@ class VisitService:
             )
 
         # Validate manager is authorized for the requested branch
+        from app.core.security import ensure_manager_or_admin
+        ensure_manager_or_admin(current_user, action="add custom visit locations")
         current_user.validate_branch_access(payload.branch_oid)
 
         # Verify custom location's branch matches the Field Officer's applicable branch context

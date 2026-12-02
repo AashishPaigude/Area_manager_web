@@ -53,6 +53,7 @@ export interface TrackHistorySummary {
 }
 
 export interface WaypointItem {
+  oid?: number | string | null;
   time: string;
   lat: number;
   lng: number;
